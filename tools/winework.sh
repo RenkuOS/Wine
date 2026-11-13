@@ -259,7 +259,7 @@ Testing a build-tree Wine without packaging or installing:
   (src/plugin/utils.cpp:106-111), so pointing it at the build tree tests the whole stack:
 
     export WINELOADER=~/$WORK/loader/wine
-    # then start jackDAW from that same shell
+    # then start Kasen from that same shell
 
   Unset WINELOADER to go back to the installed package.
 

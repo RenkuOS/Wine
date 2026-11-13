@@ -1,4 +1,4 @@
-/* glprobe: OpenGL through Wine's display driver, gates 2 and 4 of OSMESA-GL-PLAN.md section 5.
+/* glprobe: OpenGL through Wine's display driver, gates 2 and 4 of NATIVE-DRIVER-PLAN.md section 6.
  *
  * A Windows program (build it with a Windows compiler, as plug-ins are built):
  *   x86_64-w64-mingw32-gcc -O1 -Wall -o glprobe.exe glprobe.c -lopengl32 -lgdi32 -luser32

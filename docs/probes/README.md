@@ -1,8 +1,7 @@
 # Probes
 
 Small standalone programs that establish the facts
-[OSMESA-GL-PLAN.md](../OSMESA-GL-PLAN.md) and [NATIVE-DRIVER-PLAN.md](../NATIVE-DRIVER-PLAN.md)
-are built on. They are the reason the plan chose OSMesa
+[NATIVE-DRIVER-PLAN.md](../NATIVE-DRIVER-PLAN.md) is built on. They are the reason the plan chose OSMesa
 over EGL and over Vulkan/DXVK — rerun them before trusting any of those conclusions on a
 different RenkuOS revision or Mesa version.
 

@@ -75,7 +75,7 @@ Sources of truth:
 
 ### Platform facts already established
 
-Verified with evidence (`docs/OSMESA-GL-PLAN.md`, `docs/NATIVE-DRIVER-PLAN.md`, `docs/probes/`).
+Verified with evidence (`docs/NATIVE-DRIVER-PLAN.md`, `docs/probes/`).
 Do not re-derive or contradict them without new evidence.
 
 - Mesa on this platform has no DRI swrast and no Wayland EGL platform: `eglInitialize` fails.

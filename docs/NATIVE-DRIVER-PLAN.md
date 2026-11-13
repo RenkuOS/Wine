@@ -257,7 +257,7 @@ Checked by the user on bare-metal RenkuOS. The build VM is for building and the 
 | G2 | typing, clicking, menus, dialogs | **passed in the build VM**, 2026-11-11 (patch 16): notepad (typing, drag selection, menus by mouse and Alt+F, the save dialog) and Amped - Roots, a JUCE 6.1.5 program (knobs, its own menus, settings dialogs). Not checked on bare metal yet. |
 | G3 | moving, resizing, minimizing and closing from the system decorator | **passed in the build VM**, 2026-11-11 (patch 16): both programs; minimize goes to the Deskbar and restores from it. Not checked on bare metal yet. |
 | G4 | clipboard, both ways | **passed for text in the build VM**, 2026-11-11 (patch 18): notepad and StyledEdit, both ways, from the menus and the shortcuts. Images and other formats are not carried yet. Not checked on bare metal yet. |
-| G5 | OSMesa GL gates 1–5 of [OSMESA-GL-PLAN.md](OSMESA-GL-PLAN.md) §5, under the new driver | **gates 1–4 passed in the build VM**, 2026-11-11 (patch 19), from the work tree, checked on the screen itself by `probes/screencheck.cpp`, three runs each: `probes/osprobe.c` (GL 4.5 on llvmpipe, hrev60072+518, Mesa 22.0.5); `probes/glprobe.c` 29/29 (4.5 compatibility and core contexts; the test pattern the right way up and the right colours; a GL child window in place; the GDI fallback under an overlapping window, which stays on top; the last frame of a burst left on screen; a resize); `probes/d3dprobe.c` 8/8 (wined3d D3D9 and D3D11 feature level 11_0 devices, presented colours on screen). Gate 5, an NA VST3 editor in jackDAW, waits for G6. Not checked on bare metal. |
+| G5 | the OpenGL gates 1–5 of §6, under the new driver | **gates 1–4 passed in the build VM**, 2026-11-11 (patch 19), from the work tree, checked on the screen itself by `probes/screencheck.cpp`, three runs each: `probes/osprobe.c` (GL 4.5 on llvmpipe, hrev60072+518, Mesa 22.0.5); `probes/glprobe.c` 29/29 (4.5 compatibility and core contexts; the test pattern the right way up and the right colours; a GL child window in place; the GDI fallback under an overlapping window, which stays on top; the last frame of a burst left on screen; a resize); `probes/d3dprobe.c` 8/8 (wined3d D3D9 and D3D11 feature level 11_0 devices, presented colours on screen). Gate 5, an NA VST3 editor in Kasen, waits for G6. Not checked on bare metal. |
 | G6 | a VST editor through vstbridge rebuilt on this Wine | **in progress** (patch 20, REVISION 10): the editor is shown inside the host's window through the driver's hosted mode. In the build VM, from the work tree: `probes/hostprobe.c` 20/20 three times; through vstbridge 0.4, two VST2 editors (GDI) reach the screen in a native host's view. Not yet checked: Kasen's FX window on bare metal, input by hand, a VST3 editor, an NA (GL) editor. |
 
 ## 5. Phases
@@ -304,3 +304,60 @@ records written before them have been renumbered to match.
 
 Kernel changes any of this needs (for example, 32-bit WoW64 support) are maintained and
 submitted separately to RenkuOS, not carried in this port.
+
+## 6. OpenGL: evidence and gates
+
+Carried over from the software-GL plan written for the Wayland driver (Wine 11.8 and 11.19),
+whose design part no longer applies. Its history is in this repo's git log.
+
+### What the probes showed
+
+First probed on bare metal, 2026-07-24, Mesa 22.0.5, with `probes/osprobe.c` and
+`probes/eglprobe.c` (`cc <probe>.c -o <probe> -lOSMesa`, or `-lEGL -lGL`):
+
+- **OSMesa gives headless desktop GL 4.5.** `OSMesaCreateContextAttribs` (compatibility,
+  3.3 requested) and `OSMesaMakeCurrent` into a malloc'd RGBA8 buffer, with no window, give
+  `GL_VERSION = 4.5 (Compatibility Profile) Mesa 22.0.5`, GLSL 4.50, `GL_RENDERER = llvmpipe`,
+  and a correct frame. That is far above wined3d's floor (about 3.0), and pure software, so it
+  works on any machine.
+- **EGL is a dead end.** `libEGL.so.1` advertises `EGL_MESA_platform_surfaceless` and
+  `EGL_EXT_platform_device`, and `eglGetPlatformDisplayEXT(EGL_PLATFORM_SURFACELESS_MESA, ...)`
+  returns a display, but `eglInitialize` fails with `EGL_NOT_INITIALIZED` (0x3001), also with
+  `LIBGL_ALWAYS_SOFTWARE=1` and `GALLIUM_DRIVER=llvmpipe`. There is no Wayland EGL platform.
+  Mesa here builds no DRI modules (no `/boot/system/lib/dri`); its software renderer
+  (`/boot/system/add-ons/mesa/Software Pipe`) is reachable only through BGLView, which needs a
+  BWindow, or through OSMesa. This is why wined3d had no GL context under `winewayland.drv`
+  (`Failed to find a suitable pixel format`), and plug-ins then crashed on their failed D3D
+  device.
+- `libOSMesa.so.8` is in package `mesa` (`lib:libosmesa`), `GL/osmesa.h` in `mesa_devel`
+  (`devel:libosmesa`); the recipe declares both.
+
+### Gates
+
+1. **Unit probe:** `osprobe` prints GL 4.5 and the right pixel.
+2. **Wine GL:** a Windows GL program gets a context, and `glGetString(GL_VERSION)` reports
+   llvmpipe.
+3. **wined3d:** D3D9 and D3D11 devices are created on that GL.
+4. **Presentation:** frames reach the screen the right way up and in the right colours.
+5. **Target:** an NA VST3 editor (Nembrini Audio, for example NA Black) in Kasen through
+   vstbridge: the D3D editor draws and responds, audio keeps running, and opening and closing
+   the editor repeatedly leaves Kasen and jackd running.
+
+Results:
+
+- **Under `winewayland.drv`** (REVISION 8 of the 11.19 port, 2026-07-27): gates 1, 3, 4 and 5
+  passed. Gate 4 passed by eye only, and gate 2 was never run on its own.
+- **Under `winerenku.drv`** (2026-11-11, build VM, hrev60072+518, Mesa 22.0.5, from the work
+  tree, three runs each): gate 1 `osprobe`; gates 2 and 4 `probes/glprobe.c`, 29/29; gate 3
+  `probes/d3dprobe.c`, 8/8. Gate 4 now reads a test pattern back from the screen itself
+  (`probes/screencheck.cpp`), and also covers a GL child window, the GDI fallback under an
+  overlapping window, the last frame of a burst and a resize. Gate 5 waits for G6.
+
+### Drawing is not the same as working
+
+With OSMesa the NA editors drew, but stayed frozen: one frame, no response to the mouse or
+the keyboard. The cause was not GL. `dxgi_output_WaitForVBlank()` returned `E_NOTIMPL`
+without waiting, and JUCE 8's Direct2D renderer drives its repaints from a thread that calls
+it in a loop, so that thread spun a core (62,024 calls in about 25 s). The dxgi patch makes it
+wait for the next refresh. So "GL works" and "the program can be used" are separate claims,
+and only gate 5 tells them apart.

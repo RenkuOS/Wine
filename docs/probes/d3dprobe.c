@@ -1,4 +1,4 @@
-/* d3dprobe: Direct3D through wined3d on the driver's OpenGL, gate 3 of OSMESA-GL-PLAN.md section 5.
+/* d3dprobe: Direct3D through wined3d on the driver's OpenGL, gate 3 of NATIVE-DRIVER-PLAN.md section 6.
  *
  * A Windows program:
  *   x86_64-w64-mingw32-gcc -O1 -Wall -o d3dprobe.exe d3dprobe.c -ld3d9 -ld3d11 -ldxgi -lgdi32 -luser32
