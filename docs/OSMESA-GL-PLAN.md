@@ -22,10 +22,9 @@ GL backend inside the Haiku display driver (`winewayland.drv`) plus recipe/build
 
 ---
 
-## 1. Verified facts (probed on a bare-metal test machine, 2026-07-24, Mesa 22.0.5)
+## 1. Verified facts (probed on a bare-metal Haiku test machine, 2026-07-24, Mesa 22.0.5)
 
-Probes live at `/boot/home/osprobe.c` and `/boot/home/eglprobe.c` (also in the jackDAW
-scratchpad). Reproduce with `cc <probe>.c -o <probe> -lOSMesa` / `-lEGL -lGL`.
+The probes are [`probes/osprobe.c`](probes/osprobe.c) and [`probes/eglprobe.c`](probes/eglprobe.c). Reproduce with `cc <probe>.c -o <probe> -lOSMesa` / `-lEGL -lGL`.
 
 - **OSMesa gives headless desktop GL 4.5.** `OSMesaCreateContextAttribs` (compat, 3.3
   requested) + `OSMesaMakeCurrent` into a malloc'd RGBA8 buffer, **no window**, yields
