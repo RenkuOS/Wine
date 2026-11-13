@@ -462,7 +462,7 @@ Removed, and still in this repo's history: X512's original Wine 7.1 port (`wine-
 `.patchset`) and upstream's optional `wine-11.8-home.patchset`, both also in
 [haikuports](https://github.com/haikuports/haikuports) under `app-emulation/wine/`; and
 `winehaiku.drv-11.8-abandoned.patch`, an in-tree native driver for 11.8 that did not work
-(commit `64ff11f`). `winerenku.drv` is a fresh design and does not build on it.
+(commit `ce1d1a3`). `winerenku.drv` is a fresh design and does not build on it.
 
 ## Licensing and credit
 

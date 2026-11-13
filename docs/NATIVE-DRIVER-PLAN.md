@@ -13,7 +13,7 @@ anywhere.
 The driver is maintained as RenkuOS-only patches, rebased onto each Wine release. Upstream
 Wine is not expected to carry it.
 
-This is a fresh design. An earlier native driver for Wine 11.8 (`attic/winehaiku.drv-11.8-abandoned.patch`, removed from the repo, in commit `64ff11f`)
+This is a fresh design. An earlier native driver for Wine 11.8 (`attic/winehaiku.drv-11.8-abandoned.patch`, removed from the repo, in commit `ce1d1a3`)
 did not work, and why was never recorded. Nothing here is based on it. This time every gate's
 result is written down, below.
 
