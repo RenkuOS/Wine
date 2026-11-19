@@ -58,6 +58,7 @@ attic/                         kept for reference, not built
   winerenku-cursor-shapes.diff Windows cursor shapes for winerenku.drv, not applied
 .claude/                       Claude Code hooks that run tools/status.sh and tools/check.sh
 AGENTS.md                      the rules and workflow, for people and coding agents
+TODO.md                        what could make Wine better on RenkuOS
 ```
 
 ## The patchset

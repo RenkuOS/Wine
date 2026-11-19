@@ -1,0 +1,155 @@
+# TODO: making Wine better on RenkuOS
+
+What could be done to improve the port, grouped by area, most useful first within each group.
+Each item says why it matters, and where the work goes when that is known. Items marked
+**check** describe a gap that hasn't been confirmed yet. Look before starting on one of those.
+
+State as of 2026-11-20: Wine 11.21, REVISION 10, 64-bit Windows programs only. Facts about
+the build come from that build's `config.h`, its `config.log`, and the libraries its unix
+modules link (`objdump -p`).
+
+Big pieces of work are planned in [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRIVER-PLAN.md).
+How to change a patch is in [AGENTS.md](AGENTS.md) and the [README](README.md).
+
+## 1. Quick wins: packaging
+
+- [ ] **Declare the libraries Wine's modules need at run time.** The recipe's `REQUIRES` is
+  written by hand, and several modules use libraries it doesn't list. On a system without them,
+  that feature silently doesn't load.
+
+  | Module | Needs | Feature |
+  |---|---|---|
+  | `winebus.so` | `libSDL2-2.0.so.0` (dlopen; package `libsdl2`) | game controllers (section 5) |
+  | `winegstreamer.so` | GStreamer 1.0 and gst-plugins-base (linked) | audio and video playback through Media Foundation, DirectShow and WMReader (game cut-scenes, media players) |
+  | `winedmo.so` | FFmpeg 6 (linked) | Wine's newer demuxer and decoder path |
+  | `kerberos.so` | krb5 (linked) | Kerberos and Negotiate logins |
+  | `sane.so`, `gphoto2.so` | SANE, libgphoto2 (linked) | scanners, cameras |
+  | `wpcap.so`, `opencl.so` | libpcap, OpenCL (linked) | packet capture, OpenCL |
+
+  RenkuOS packages have no "recommends" field. So decide which become `REQUIRES` (at least
+  SDL2 and GStreamer, plus the GStreamer plugin packages that carry the codecs) and which go
+  into optional sub-packages. Check each against the README's *Installing* table.
+- [ ] **Wine Mono and Wine Gecko as packages**, installed in the shared location Wine looks
+  in. Prefixes then set up offline, with no download prompt.
+- [ ] **A Deskbar entry for winecfg.** The recipe's `addPreferencesDeskbarSymlink` line is
+  commented out with "This link doesn't work when invoked from the Deskbar menu". Find out why.
+- [ ] **A `wine_devel` sub-package** (winegcc, winebuild, headers), for people building
+  Winelib programs.
+
+## 2. Kernel: 32-bit programs and debugging (RenkuOS/Source)
+
+These changes go to [RenkuOS/Source](https://github.com/RenkuOS/Source) as their own pull
+requests, never into this repo. The Wine side is already here (patches 11 and 13) and does
+nothing until the kernel supports it.
+
+- [ ] **WoW64: 32-bit Windows programs.** They need per-team LDT entries, FS/DS/ES kept per
+  thread, and FS saved across signals. Today every 32-bit program exits with "No LDT support".
+  That rules out most older programs and games, and the 32-bit parts of many installers.
+- [ ] **Hardware breakpoints** (`THREAD_SET_DEBUG_REGISTERS`, and DR6 in the signal frame).
+  Copy protection and debuggers use them.
+- [ ] **`int3` and single-step reported as SIGTRAP.** Wine expects a breakpoint exception
+  there.
+- [ ] **check:** faults in threads Wine didn't create (Be API looper threads), and shared file
+  mappings. Another Haiku-family port needed kernel fixes for both.
+
+## 3. The graphics driver (`winerenku.drv`)
+
+Open items from the patch table and [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRIVER-PLAN.md):
+
+- [ ] Dead (accent) keys. win32u's layout tables have none, so an accent types at once.
+- [ ] Input methods (IME), for Chinese, Japanese and Korean input, through RenkuOS's input
+  method protocol.
+- [ ] Clipboard images and other formats. Only text is carried today.
+- [ ] Display mode changes and multiple monitors. Today the screen is only reported from
+  `BScreen`; no mode switching. Games that set a resolution need this.
+- [ ] A work area that leaves out the Deskbar.
+- [ ] Showing a window without activating it, and Deskbar "Quit".
+- [ ] Window icons in the Deskbar and window tab, as far as RenkuOS supports them.
+- [ ] Systray icons, as a Deskbar replicant.
+- [ ] HiDPI scaling.
+- [ ] Program cursor shapes. Left out on purpose so far; a version is in `attic/`.
+- [ ] Layered (translucent) and shaped windows, as far as app_server can draw them.
+- [ ] Direct3D in a window shown in another program's view (patch 20's hosted mode).
+
+## 4. 3D graphics
+
+- [ ] **Hardware OpenGL.** OpenGL, and Direct3D through wined3d, renders in software today
+  (OSMesa, llvmpipe). Next step: a probe of the native Mesa and BGLView path with RenkuOS's GPU
+  drivers, as the driver plan's phase 6 describes.
+- [ ] **Vulkan presentation, so DXVK and vkd3d-proton can work.** Mesa on RenkuOS offers no
+  Vulkan surface extension Wine can use, so `winevulkan` can't present. This needs a RenkuOS
+  window-system integration, either in Mesa or through the driver. It is the way to fast
+  Direct3D 9–12 for games.
+
+## 5. Input: game controllers
+
+- [ ] **Game controllers through SDL2.** On systems other than Linux and macOS, SDL2 is
+  Wine's only controller backend (`dlls/winebus.sys/bus_sdl.c`). This build already finds it
+  (`SONAME_LIBSDL2`), but the package doesn't require SDL2 (section 1), and nobody has tried a
+  controller.
+  - **check:** does SDL2's Haiku joystick backend give Wine a usable controller? Look at its
+    buttons and axes, its controller mappings (XInput needs them), plugging in while running,
+    and rumble.
+  - If SDL's backend falls short, either improve it in SDL, or add a native `BJoystick`
+    backend to winebus.
+
+## 6. Audio and MIDI
+
+- [ ] **A Media Kit audio driver.** The only Wine audio driver built is `wineoss`. Without OSS
+  devices, `opensound` installed and working, no audio driver loads: programs get no sound,
+  and some exit on mmdevapi's `assert(!status)`. A native mmdevapi driver on `BSoundPlayer`
+  and `BMediaRecorder`, modelled on `wineoss`, would make sound work out of the box.
+- [ ] **MIDI through the Midi Kit**, for winmm's MIDI in and out.
+
+## 7. Desktop and file system integration
+
+- [ ] **File system change notifications.** configure found no inotify, so
+  `ReadDirectoryChangesW` and `FindFirstChangeNotification` don't report changes. Programs
+  that watch folders (file managers, editors, game launchers) don't see updates. RenkuOS has
+  node monitoring (`watch_node`), which a backend in wineserver (`server/change.c`) could use.
+- [ ] **Drives and devices (plug and play).** There is no udev, so mountmgr doesn't learn of
+  volumes and USB devices as they come and go. A backend on `BVolumeRoster` and volume
+  watching would give mounted volumes drive letters, as the macOS and D-Bus backends do in
+  `dlls/mountmgr.sys`.
+- [ ] **Printing.** There is no CUPS, so Windows programs can only print to a file. A spooler
+  backend on RenkuOS's print_server would fix that.
+- [ ] **Start menu entries and file associations.** `winemenubuilder` writes freedesktop
+  files. Making it create Deskbar menu links and MIME types instead would let installed
+  Windows programs appear in the Deskbar, and their documents open from Tracker.
+- [ ] **Open `.exe` and `.msi` files from Tracker**, with Wine as their preferred application.
+- [ ] **Webcams** (no v4l2): qcap on Media Kit video input. Low priority.
+- [ ] **Smart cards** (no pcsclite). Low priority.
+
+## 8. Speed and system behaviour
+
+- [ ] **Faster synchronisation.** Linux has esync, fsync and ntsync; RenkuOS has none of
+  them, so every wait goes through wineserver. A fast path, for example on kernel semaphores
+  or an ntsync-like driver, would be a large project with large gains for games and
+  multi-threaded programs.
+- [ ] **Start processes with `posix_spawn()` instead of `fork()`.** Another Haiku-family port
+  did this; it should make starting programs cheaper.
+- [ ] **check:** CPU topology for `GetLogicalProcessorInformation`, from
+  `get_cpu_topology_info()`.
+- [ ] **check:** network interface information (`nsiproxy`, `iphlpapi`) on RenkuOS.
+- [ ] **check:** debugging and reading another process's memory. Wine's server uses ptrace or
+  `/proc`, which RenkuOS doesn't have; RenkuOS has its own debugger API.
+
+## 9. Build, test and release
+
+- [ ] **Build on RenkuOSPorts.** The recipe moves to
+  [RenkuOS/RenkuOSPorts](https://github.com/RenkuOS/RenkuOSPorts) once its build bots run.
+  Then this repo stays the source of the patches, and RenkuOSPorts builds the package.
+- [ ] **Run Wine's own tests.** The recipe builds with `--disable-tests`. Building them and
+  running `winetest` (or a chosen subset) on RenkuOS would catch regressions in every
+  revision, ideally on the build bots.
+- [ ] **A list of programs checked on each release**, with results: notepad, winecfg, an
+  installer, a GL program, a Direct3D program, a game.
+- [ ] **Follow Wine's releases** with `tools/rebase.sh`, including Wine 12.0, the next stable
+  release, expected in January 2027.
+
+## 10. Upstream
+
+- [ ] **Offer the fixes that aren't RenkuOS-specific to Wine** (WineHQ's GitLab), so this
+  port carries fewer patches. Candidates: patch 5 (dxgi `WaitForVBlank`), 6 (sechost failure
+  actions), 7 (msiexec and rundll32 manifests) and 8 (`free_async_queue()` double release).
+  Read WineHQ's contribution rules first, including any on AI-assisted work.
