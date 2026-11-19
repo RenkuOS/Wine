@@ -26,10 +26,8 @@ and coding agents alike. `tools/` has the scripts it describes.
 > own check. winewayland.drv is not built. The last Wayland-based package,
 > Wine 11.19 REVISION 4, is tagged `v11.19-4`.
 
-**This repository is the source of truth for these patches.** They were offered upstream and
-declined (the upstream ports tree does not accept AI-assisted contributions), so they are maintained here
-instead. Nothing else is authoritative — not the build machine, not any working tree. See
-[Where things live](#where-things-live).
+**This repository is the source of truth for these patches.** Nothing else is authoritative:
+not the build machine, not any working tree. See [Where things live](#where-things-live).
 
 The repo carries no Wine sources, only the recipe and the patchsets (~450 KB). `haikuporter`
 downloads the upstream tarball (checksum pinned in the recipe) and applies the patchset to it.
