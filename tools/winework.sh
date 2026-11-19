@@ -255,11 +255,13 @@ Testing a build-tree Wine without packaging or installing:
   /boot/system/lib/wine — is NOT added to the search path (loader.c:307), so the build tree
   wins outright. Nothing needs to be installed or overwritten.
 
-  vstbridge picks its loader from \$WINELOADER when that path is executable
-  (src/plugin/utils.cpp:106-111), so pointing it at the build tree tests the whole stack:
+  Point WINELOADER at the build tree and run programs from that same shell:
 
     export WINELOADER=~/$WORK/loader/wine
-    # then start Kasen from that same shell
+    wine notepad
+
+  A Winelib program or plug-in bridge that starts Wine through \$WINELOADER uses the build
+  tree too, when started from that shell.
 
   Unset WINELOADER to go back to the installed package.
 
