@@ -1,7 +1,7 @@
 # renku-wine-port
 
 > This repository is the source of the `wine` package for RenkuOS. Built
-> packages are on its [Releases](https://github.com/rations/renku-wine-port/releases) page, and
+> packages are on its [Releases](https://github.com/RenkuOS/Wine/releases) page, and
 > [renku-audio](https://github.com/rations/renku-audio) lists the whole audio stack.
 
 Patches for **Wine 11.21** on RenkuOS, built as a port with `haikuporter`. They exist so that
