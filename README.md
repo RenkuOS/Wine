@@ -38,7 +38,7 @@ downloads the upstream tarball (checksum pinned in the recipe) and applies the p
 app-emulation/wine/            drop-in replacement for the haikuports port directory
   wine-11.21.recipe            REVISION=10
   patches/
-    wine-11.21.patchset        the 20 patches below (this is the deliverable)
+    wine-11.21.patchset        the 23 patches below (this is the deliverable)
   additional-files/
     wine.rdef.in               Deskbar icon/version resource template
 tools/                         scripts for maintaining the port (settings: tools/local.conf.example)
@@ -61,8 +61,8 @@ TODO.md                        what could make Wine better on RenkuOS
 
 ## The patchset
 
-Twenty patches. **1–2 are from the upstream port** (see *Licensing and credit*), with original authorship preserved in each
-`From:` line. **3–20 are local.**
+Twenty-three patches. **1–2 are from the upstream port** (see *Licensing and credit*), with original authorship preserved in each
+`From:` line. **3–23 are local.**
 
 | # | Patch | Author | Why |
 |---|---|---|---|
@@ -86,6 +86,9 @@ Twenty patches. **1–2 are from the upstream port** (see *Licensing and credit*
 | 18 | winerenku.drv: text clipboard, both ways | local | **Work in progress, stage 2 of the plan.** Wine's clipboard and RenkuOS's were separate. The driver now gives explorer's clipboard manager window its window procedure, as winemac does: a looper watches RenkuOS's clipboard and puts new text on Wine's as `CF_UNICODETEXT`, and text a Windows program copies goes to RenkuOS's as `text/plain` UTF-8 (a copy of anything else empties it, as on Windows). Line ends become CR LF and LF. Verified in the build VM between notepad and StyledEdit, both ways, from the menus and with Alt+C / Ctrl+C / Ctrl+V. **Not done yet:** images and other formats; non-ASCII text and line ends not checked yet. |
 | 19 | winerenku.drv: OpenGL through OSMesa | local | **Work in progress, phase 6 of the plan.** Mesa on RenkuOS has no EGL platform Wine can use, so there was no GL, and wined3d could create no Direct3D device: GL- and D3D-drawn plug-in editors stayed blank. The driver now renders GL with OSMesa (llvmpipe, desktop GL 4.5 compatibility or core) into memory. A GL window that nothing clips shows its frames in a view of its own in its top-level's BWindow, which app_server draws at once, so a plug-in editor's GL child window draws straight into its native window; one that something clips (an overlapping window, DPI scaling) has its frames drawn into it with GDI, which clips them and reaches the screen with the window's next flush, up to 50 ms later. The GL half is the backend of 11.19's patch 8, moved out of winewayland.drv. configure looks for OSMesa separately from `--with-opengl` and fails without it (`--without-osmesa` turns it off); the recipe declares `devel:libosmesa` and `lib:libosmesa`. Verified in the build VM with [docs/probes/glprobe.c](docs/probes/glprobe.c) and [docs/probes/d3dprobe.c](docs/probes/d3dprobe.c), checked on the screen by [docs/probes/screencheck.cpp](docs/probes/screencheck.cpp): GL contexts, the test pattern the right way up and the right colours, a GL child window in place, the GDI fallback under an overlapping window (which stays on top), the last frame of a burst left on screen, a resize, D3D9 and D3D11 devices presenting the right colours. **Not done yet:** a real plug-in editor, the mouse over a GL view (same code as elsewhere, untested by hand), bare metal. |
 | 20 | winerenku.drv: show a window in a view of another program | local | **Work in progress, phase 7 of the plan.** A plug-in host could not show a bridged plug-in's editor inside its own window: app_server lets a program create views only in its own windows (`ServerWindow::_CreateView`), so the editor opened as a second window. A top-level window can now ask for the driver's *hosted mode* with the window property `__wine_renku_hosted`, set before it is first shown: it then gets no BWindow, the driver sets `__wine_renku_team` on it, and another program (the host) shows it in a view of its own. The protocol is `dlls/winerenku.drv/renku_host.h`, plain C so that a host can carry a copy: BMessages to and from the process's BApplication; the pixels in a `B_CLONEABLE_AREA` that the host clones, with each changed rectangle announced and acknowledged before the next (sends never wait, so a host that stops reading costs frames, not a Win32 thread); the host's mouse, wheel, keys and focus taken as the driver's own input; the host's position on screen applied to the window, so the program's own popups and dialogs, which keep their BWindows, open in the right place. A GL child of a hosted window takes the GDI path. Windows without the property are not affected. Verified in the build VM with [docs/probes/hostprobe.c](docs/probes/hostprobe.c) and its native host [docs/probes/hostprobe_host.cpp](docs/probes/hostprobe_host.cpp), 20/20 three times, checked on screen with screencheck; killing either side leaves the other running; glprobe and d3dprobe unchanged. **Not done yet:** Direct3D in a hosted window, dead keys and IME through a host, owner ties for its dialogs, HiDPI. |
+| 21 | winemediakit.drv: a Media Kit audio driver (playback) | local | The only audio driver built was wineoss, which needs the OSS devices of the `opensound` package. Without them mmdevapi loaded no driver: programs had no sound, and some aborted on mmdevapi's `assert(!status)`. Each stream is now a `BSoundPlayer` node connected to the system mixer, named after the program, so it shows in the mixer like a native program; the mixer converts and resamples, so every shared-mode format plays at any rate. Built like winecoreaudio, whose AudioUnit callback has the same shape. No exclusive mode (refused, as winepulse does); MIDI and aux report no devices. See *Audio*. |
+| 22 | winemediakit.drv: capture through `BMediaRecorder` | local | There was no capture endpoint. The default audio input now is one, recorded in its own format and converted to the program's (rate by linear interpolation). `BMediaRecorder::Connect(format)` would have recorded the system mixer's output, so the driver connects to `GetAudioInput()`'s node. |
+| 23 | mmdevapi: try the Media Kit driver first | local | Puts `mediakit` at the head of mmdevapi's default list. mmdevapi is PE code, so `__HAIKU__` cannot select it; where the driver is not built it fails to load and the next name is tried. It reports `Priority_Preferred` while media_server runs, so it wins over wineoss. |
 
 On RenkuOS, patches 11 and 13 do nothing: its kernel has neither the LDT calls nor
 `THREAD_SET_DEBUG_REGISTERS`, so 32-bit programs exit and
@@ -151,7 +154,7 @@ cd ~/haikuports
 haikuporter -y -j8 wine-11.21
 ```
 
-The package lands in `~/haikuports/packages/wine-11.21-10-x86_64.hpkg`.
+The package lands in `~/haikuports/packages/wine-11.21-11-x86_64.hpkg`.
 
 That plain `haikuporter` build is right for a first build. **Do not rebuild a changed port
 that way:** without `-c`, haikuporter does not re-apply a changed patchset, and the revision is
@@ -240,7 +243,7 @@ directory, so an installed builtin always wins.)
 ### Installing
 
 ```sh
-pkgman install ./wine-11.21-10-x86_64.hpkg
+pkgman install ./wine-11.21-11-x86_64.hpkg
 ```
 
 - **On RenkuOS, build it there.** A package built on RenkuOS requires the build machine's
@@ -261,9 +264,24 @@ pkgman install ./wine-11.21-10-x86_64.hpkg
   | 11.8 REVISION 10 | `lib:libusb_1.0` | `libusb` |
   | 11.21 REVISION 3 | `lib:libstdc++` | `gcc_syslibs` |
   | 11.21 REVISION 7 | `lib:libosmesa` | `mesa` |
+  | 11.21 REVISION 11 | `lib:libSDL2_2.0` | `libsdl2` |
+  | 11.21 REVISION 11 | `lib:libgstreamer_1.0`, `lib:libgstbase_1.0` | `gstreamer` |
+  | 11.21 REVISION 11 | `lib:libgstaudio_1.0`, `lib:libgstvideo_1.0`, `lib:libgsttag_1.0` | `gst_plugins_base` |
+  | 11.21 REVISION 11 | `gst_plugins_good`, `gst_plugins_bad`, `gst_plugins_ugly`, `gst_plugins_libav` | the same |
+  | 11.21 REVISION 11 | `lib:libglib_2.0`, `lib:libgobject_2.0` | `glib2` |
+  | 11.21 REVISION 11 | `lib:libintl` | `gettext_libintl` |
+  | 11.21 REVISION 11 | `ffmpeg6` | `ffmpeg6` |
+  | 11.21 REVISION 11 | `lib:libkrb5`, `lib:libk5crypto`, `lib:libcom_err`, `lib:libgssapi_krb5` | `krb5` |
 
   `lib:libosmesa` is what the driver's OpenGL dlopen()s, so haikuporter cannot see it, as with
-  gnutls. The 11.19 package (tag `v11.19-4`) also required the Wayland libraries (`wayland`,
+  gnutls. REVISION 11 added what the media, controller and login modules use:
+  `winegstreamer.so` links GStreamer and finds its demuxers and decoders in the plugin
+  packages at run time; `winedmo.so` links FFmpeg 6's `libavcodec.so.60` (ffmpeg8 also
+  provides `lib:libavcodec`, at version 62, so the package is named instead); `winebus.so`
+  dlopen()s SDL2 for game controllers; `kerberos.so` links krb5. Still optional, so not
+  required: `sane_backends` (scanners), `libgphoto2` (cameras), `libpcap` (packet capture) and
+  an OpenCL loader. Without its library that one module does not load; install the package to
+  use it. The 11.19 package (tag `v11.19-4`) also required the Wayland libraries (`wayland`,
   `wayland_server`, `libxkbcommon`). 11.21 does not build `winewayland.drv`, so it requires
   none of them.
 
@@ -413,6 +431,37 @@ wine reg query 'HKLM\System\CurrentControlSet\Control\Video' /s | grep -i driver
 WINEDEBUG=+winediag wine notepad 2>&1 | head       # the ERR above, if any
 ```
 
+## Audio
+
+**The audio driver is `winemediakit.drv` (patches 21–23).** WASAPI, winmm (`waveOut`,
+`waveIn`), DirectSound and XAudio2 all go through mmdevapi, and mmdevapi picks it whenever
+media_server runs. Each stream a program opens is a node named after the program, connected
+to the system mixer, so it can be seen, and its volume set, in the Media preferences and in
+Cortex. The render endpoint is the system mixer; the capture endpoint is the default audio
+input set in the Media preferences.
+
+- Shared mode only. The mixer converts every stream to the sound card's format, so programs
+  may play 8, 16, 24 or 32-bit PCM or 32-bit float at any rate; the mix format is the mixer's
+  output rate and channel count, as float.
+- Not supported yet: exclusive mode, MIDI (winmm sees no MIDI devices; Midi Kit support is
+  still to be written) and the aux volume devices.
+- `wineoss.drv` is still built, from Ken Mays' patch 2. It is used only when media_server is
+  not running and `opensound` is installed, or when chosen by hand.
+
+To choose a driver for a prefix, or none, set `Audio` under `HKCU\Software\Wine\Drivers`
+(`mediakit`, `oss`, or empty for none); winecfg's Audio tab shows the one in use. To see what the
+driver does:
+
+```sh
+WINEDEBUG=+mediakit,+mmdevapi wine program.exe
+```
+
+As with the graphics driver, the driver DLL loads only once the prefix's `system32` has its
+placeholder, which `wineboot` writes when it updates the prefix after a new package.
+
+`docs/probes/audioprobe.c` checks the driver from a Windows program: endpoints, formats,
+event timing, position, waveOut, DirectSound and capture.
+
 ## Revision history
 
 ### wine-11.21
@@ -423,6 +472,7 @@ the patches from 4 on are one lower again than in REVISION 8's row.
 
 | REVISION | Notes |
 |---|---|
+| 11 | Patches 21–23: `winemediakit.drv`, a Media Kit audio driver (playback through `BSoundPlayer` and the system mixer, capture through `BMediaRecorder`), and mmdevapi trying it first. REQUIRES now lists SDL2, GStreamer with its good, bad, ugly and libav plugins, FFmpeg 6 and krb5 (see *Installing*), and winecfg has a Deskbar entry (Preferences, "Wine Configuration"), through a launcher script: a Deskbar launch passes the menu entry's own path as `argv[0]`, from which Wine picks the program. The patchset applies to pristine 11.21 and gives tree `546b789e`, the dev tree's. **Built** clean on the RenkuOS build VM (hrev60072+959), 2026-11-20; `checkpkg` OK. Verified there, from the work tree, with an emulated AC'97 card and no host audio: audioprobe 33/33 four times (endpoints from `winemediakit.drv`, events every period, position at the rate, padding drains, 8/16-bit and float streams at 22.05, 44.1 and 96 kHz, waveOut, DirectSound, capture); SIGINT to a playing process ends it with no fault on a Media Kit thread; with media_server stopped the driver reports Unavailable and mmdevapi falls back to wineoss. Not yet heard or tested on bare metal. |
 | 10 | Patch 20 (`winerenku.drv` hosted mode: a window shown in a view of another program, for plug-in editors in a host's window). The patchset applies to pristine 11.21 and gives tree `6b9b5125`, the dev tree's. Verified before packaging, from the work tree on the RenkuOS build VM: hostprobe 20/20 three times, checked on screen by screencheck; killing the host leaves the Wine program running and killing the Wine program leaves the host running; glprobe 29/29 and d3dprobe 8/8; through a Winelib plug-in bridge, the editors of two VST2 plug-ins (Fullbucket Blooo and FB-3300, GDI) reach the screen inside a native host's view, after moving its window and after reopening. **Built** 2026-11-12 on that VM, clean (`haikuporter -y -c` then `-y -j8`, about 20 minutes): the work tree's `HEAD^{tree}` is `6b9b5125`; `tools/winework.sh checkpkg` finds `/packages/wine-11.21-10/` 27 times and no other revision's path; the package contains `winerenku.drv` (i386 and x86_64 PE) and `x86_64-unix/winerenku.so`, and its requires are unchanged from REVISION 9. **Installed** 2026-11-12 on a bare-metal RenkuOS machine over 11.21-9: the prefix update after it hung in Wine Mono's 32-bit step and was ended with `wineserver -k`, after which the prefix runs (`cmd /c ver`). Plug-in editors not yet checked there. |
 | 9 | Patch 11 (WoW64): any failure of the LDT call now exits with "No LDT support in this Haiku kernel", not only `B_BAD_HANDLER`, which the kernel never returns to the caller (`_user_generic_syscall()` answers `B_NAME_NOT_FOUND` when its only handler declines); before, 32-bit programs on RenkuOS spun on the `%fs` fault. X512's fault dump dropped from "11.8 patches", and with it the local "Do not block in the SIGSEGV handler" (was patch 4), so the patches from 4 on are one lower again: 19 patches. The patchset applies to pristine 11.21 and gives tree `63c6307a`, the dev tree's. **Built** 2026-11-11 on the RenkuOS build VM, clean: all 19 patches applied, configure found `libOSMesa.so.8`, `checkpkg` OK (only `/packages/wine-11.21-9/`). Verified from that tree on the VM's stock kernel: a 32-bit `cmd.exe` exits after 1 s with "No LDT support in this Haiku kernel (status 0x80000007)" (`B_NAME_NOT_FOUND`) and leaves no process behind; 64-bit `cmd` runs; glprobe 29/29 and d3dprobe 8/8, twice each. |
 | 8 | Patch 20 (`winerenku.drv` OpenGL through OSMesa: frames in a view of their own in the BWindow when nothing clips the GL window, otherwise drawn into it with GDI), `devel:libosmesa` in BUILD_REQUIRES and `lib:libosmesa` in REQUIRES. X512's "Add Wayland input header" dropped and "11.8 patches" trimmed of its hunks for drivers this port does not build, so the patches are one lower from here on (patch 16 is now explorer's). Patch 16's commit message corrected (winewayland.drv is no fallback: it is not built), its code unchanged. The patchset applies to pristine 11.21 and gives tree `a4f42429`, the dev tree's. Verified before packaging, from the work tree on the RenkuOS build VM (the REVISION 7 build plus the driver changes, so not yet with the trimmed patch 1): the OpenGL gates 1–4 ([NATIVE-DRIVER-PLAN](docs/NATIVE-DRIVER-PLAN.md) §6): osprobe; glprobe 29/29 and d3dprobe 8/8, three runs each, checked on the screen by screencheck. Gate 5 (a Direct3D-drawn VST3 editor in a plug-in host) not run. Package built clean 2026-11-11 on the VM: configure found `libOSMesa.so.8` and makedep ran without the dropped header, `checkpkg` OK (only `/packages/wine-11.21-8/`, requires include `lib:libosmesa>=8.0.0`); glprobe 29/29 and d3dprobe 8/8 again, twice each, from the clean tree. **Installed** 2026-11-11 on a bare-metal RenkuOS machine (hrev60072+518, upgrading wine 11.19-4): winecfg on an existing prefix, and Amped - Roots (JUCE, 64-bit): its window, menus, drop-downs, dials, moving and resizing work. Found there: (1) the prefix update hung on its 32-bit steps (Wine Mono's `installinf-x86.exe`, `syswow64\rundll32.exe`): on a kernel without LDT support, patch 12's check never fires (the kernel answers `B_NAME_NOT_FOUND`, not `B_BAD_HANDLER`), the `%fs` load faults, and patch 1's SIGSEGV dump faults on the not yet set `Peb->Ldr`, a loop that pins a core. Fixed in REVISION 9. (2) No Wine audio driver loads without OSS devices (`opensound` was not installed), so standalone programs get no sound, and some (ToneLib BigPuff) exit on mmdevapi's `assert(!status)`. Plug-ins in a DAW do not use Wine audio. |

@@ -4,7 +4,7 @@ What could be done to improve the port, grouped by area, most useful first withi
 Each item says why it matters, and where the work goes when that is known. Items marked
 **check** describe a gap that hasn't been confirmed yet. Look before starting on one of those.
 
-State as of 2026-11-20: Wine 11.21, REVISION 10, 64-bit Windows programs only. Facts about
+State as of 2026-11-20: Wine 11.21, REVISION 11, 64-bit Windows programs only. Facts about
 the build come from that build's `config.h`, its `config.log`, and the libraries its unix
 modules link (`objdump -p`).
 
@@ -13,26 +13,16 @@ How to change a patch is in [AGENTS.md](AGENTS.md) and the [README](README.md).
 
 ## 1. Quick wins: packaging
 
-- [ ] **Declare the libraries Wine's modules need at run time.** The recipe's `REQUIRES` is
-  written by hand, and several modules use libraries it doesn't list. On a system without them,
-  that feature silently doesn't load.
-
-  | Module | Needs | Feature |
-  |---|---|---|
-  | `winebus.so` | `libSDL2-2.0.so.0` (dlopen; package `libsdl2`) | game controllers (section 5) |
-  | `winegstreamer.so` | GStreamer 1.0 and gst-plugins-base (linked) | audio and video playback through Media Foundation, DirectShow and WMReader (game cut-scenes, media players) |
-  | `winedmo.so` | FFmpeg 6 (linked) | Wine's newer demuxer and decoder path |
-  | `kerberos.so` | krb5 (linked) | Kerberos and Negotiate logins |
-  | `sane.so`, `gphoto2.so` | SANE, libgphoto2 (linked) | scanners, cameras |
-  | `wpcap.so`, `opencl.so` | libpcap, OpenCL (linked) | packet capture, OpenCL |
-
-  RenkuOS packages have no "recommends" field. So decide which become `REQUIRES` (at least
-  SDL2 and GStreamer, plus the GStreamer plugin packages that carry the codecs) and which go
-  into optional sub-packages. Check each against the README's *Installing* table.
+- [x] **Declare the libraries Wine's modules need at run time.** Done in REVISION 11: SDL2,
+  GStreamer with the good, bad, ugly and libav plugin packages, FFmpeg 6 and krb5 are
+  required (the README's *Installing* table lists them). Still optional: SANE (`sane.so`),
+  libgphoto2 (`gphoto2.so`), libpcap (`wpcap.so`) and OpenCL (`opencl.so`); a sub-package per
+  feature could require them, if anyone needs that.
 - [ ] **Wine Mono and Wine Gecko as packages**, installed in the shared location Wine looks
   in. Prefixes then set up offline, with no download prompt.
-- [ ] **A Deskbar entry for winecfg.** The recipe's `addPreferencesDeskbarSymlink` line is
-  commented out with "This link doesn't work when invoked from the Deskbar menu". Find out why.
+- [x] **A Deskbar entry for winecfg.** Done in REVISION 11. The old link failed because a Deskbar
+  launch passes the menu entry's own path as `argv[0]` and Wine picks the program from that
+  name; the entry now links to a small script that runs `winecfg` by name (see the recipe).
 - [ ] **A `wine_devel` sub-package** (winegcc, winebuild, headers), for people building
   Winelib programs.
 
@@ -95,10 +85,13 @@ Open items from the patch table and [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRI
 
 ## 6. Audio and MIDI
 
-- [ ] **A Media Kit audio driver.** The only Wine audio driver built is `wineoss`. Without OSS
-  devices, `opensound` installed and working, no audio driver loads: programs get no sound,
-  and some exit on mmdevapi's `assert(!status)`. A native mmdevapi driver on `BSoundPlayer`
-  and `BMediaRecorder`, modelled on `wineoss`, would make sound work out of the box.
+- [x] **A Media Kit audio driver.** `winemediakit.drv`, patches 21–23 (REVISION 11): playback
+  through `BSoundPlayer` and the system mixer, capture through `BMediaRecorder`, chosen by
+  mmdevapi whenever media_server runs. See the README's *Audio*. Still open:
+  - exclusive mode (refused today);
+  - what a running stream does when the media services restart (not tried);
+  - listing hardware outputs and inputs as endpoints of their own, besides the mixer and the
+    default input.
 - [ ] **MIDI through the Midi Kit**, for winmm's MIDI in and out.
 
 ## 7. Desktop and file system integration
