@@ -675,6 +675,177 @@ done:
     CloseHandle(event);
 }
 
+/* What an audio program's duplex loop does (JUCE's WASAPI thread, for one): one thread,
+ * registered as an MMCSS "Pro Audio" task, woken by the output's events at the minimum period;
+ * at each one it takes what the mono input has (without waiting for it, as JUCE does in
+ * exclusive mode), uses one period of it, spends work_ms "processing", and writes one period.
+ * Counts what a listener hears as a glitch: an event later than 1.5 periods, a period with
+ * less input than one period, an output that ran dry. No checks: a measurement. */
+static int run_duplex(IMMDeviceEnumerator *en, double seconds, BOOL exclusive, double work_ms)
+{
+    HANDLE (WINAPI *pAvSetMmThreadCharacteristicsW)(const WCHAR *, DWORD *);
+    HMODULE avrt = LoadLibraryW(L"avrt.dll");
+    IMMDevice *out_dev = NULL, *in_dev = NULL;
+    IAudioClient *out = NULL, *in = NULL;
+    IAudioRenderClient *rc = NULL;
+    IAudioCaptureClient *cc = NULL;
+    WAVEFORMATEX *mix = NULL, *in_mix = NULL;
+    WAVEFORMATEXTENSIBLE in_fmt;
+    REFERENCE_TIME def_period, min_period, in_min_period;
+    HANDLE out_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+    HANDLE in_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+    UINT32 bufsize, period, padding, frames, packet, in_period;
+    UINT32 events = 0, late = 0, timeouts = 0, short_in = 0, dry = 0, discont = 0, counted = 0;
+    UINT64 reservoir = 0, max_reservoir = 0;
+    double phase = 0, t0, t, last, max_gap = 0, sum_gap = 0, period_s;
+    DWORD flags, task_index = 0;
+    const char *mode = exclusive ? "exclusive" : "low latency shared";
+    BYTE *data;
+    HRESULT hr;
+
+    if (!(out_dev = default_device(en, eRender, "render endpoint"))
+        || !(in_dev = default_device(en, eCapture, "capture endpoint")))
+        return 1;
+    IMMDevice_Activate(out_dev, &probe_IID_IAudioClient3, CLSCTX_ALL, NULL, (void **)&out);
+    IMMDevice_Activate(in_dev, &probe_IID_IAudioClient3, CLSCTX_ALL, NULL, (void **)&in);
+    if (!out || !in) { printf("duplex: activate failed\n"); return 1; }
+    IAudioClient_GetMixFormat(out, &mix);
+    IAudioClient_GetMixFormat(in, &in_mix);
+    IAudioClient_GetDevicePeriod(out, &def_period, &min_period);
+    IAudioClient_GetDevicePeriod(in, &def_period, &in_min_period);
+    mono_of(&in_fmt, in_mix);
+
+    if (exclusive)
+    {
+        hr = IAudioClient_Initialize(out, AUDCLNT_SHAREMODE_EXCLUSIVE, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+                                     min_period, min_period, mix, NULL);
+        if (SUCCEEDED(hr))
+            hr = IAudioClient_Initialize(in, AUDCLNT_SHAREMODE_EXCLUSIVE, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+                                         in_min_period, in_min_period, &in_fmt.Format, NULL);
+    }
+    else
+    {
+        UINT32 def_frames, unit, min_frames, max_frames;
+
+        IAudioClient3_GetSharedModeEnginePeriod((IAudioClient3 *)out, mix, &def_frames, &unit, &min_frames, &max_frames);
+        hr = IAudioClient3_InitializeSharedAudioStream((IAudioClient3 *)out, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+                                                       min_frames, mix, NULL);
+        min_period = (REFERENCE_TIME)min_frames * 10000000 / mix->nSamplesPerSec;
+        if (SUCCEEDED(hr))
+        {
+            IAudioClient3_GetSharedModeEnginePeriod((IAudioClient3 *)in, &in_fmt.Format, &def_frames, &unit,
+                                                    &min_frames, &max_frames);
+            hr = IAudioClient3_InitializeSharedAudioStream((IAudioClient3 *)in,
+                    AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
+                    | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, min_frames, &in_fmt.Format, NULL);
+        }
+    }
+    if (FAILED(hr)) { printf("duplex: %s initialize failed, %#lx\n", mode, hr); return 1; }
+
+    IAudioClient_SetEventHandle(out, out_event);
+    IAudioClient_SetEventHandle(in, in_event);
+    IAudioClient_GetBufferSize(out, &bufsize);
+    IAudioClient_GetService(out, &probe_IID_IAudioRenderClient, (void **)&rc);
+    IAudioClient_GetService(in, &probe_IID_IAudioCaptureClient, (void **)&cc);
+    period = (UINT32)((min_period * mix->nSamplesPerSec + 5000000) / 10000000);
+    in_period = period; /* both run at the card's rate */
+    period_s = (double)period / mix->nSamplesPerSec;
+
+    pAvSetMmThreadCharacteristicsW = avrt ? (void *)GetProcAddress(avrt, "AvSetMmThreadCharacteristicsW") : NULL;
+    if (pAvSetMmThreadCharacteristicsW) pAvSetMmThreadCharacteristicsW(L"Pro Audio", &task_index);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+
+    printf("duplex, %s: %lu Hz, period %u frames (%.2f ms), output buffer %u frames, "
+           "mono input, %.2f ms of work a period, %.0f s\n", mode, mix->nSamplesPerSec, period,
+           period_s * 1000, bufsize, work_ms, seconds);
+
+    if (SUCCEEDED(IAudioRenderClient_GetBuffer(rc, bufsize, &data)))
+        IAudioRenderClient_ReleaseBuffer(rc, bufsize, AUDCLNT_BUFFERFLAGS_SILENT);
+    IAudioClient_Start(in);
+    IAudioClient_Start(out);
+    t0 = last = now_seconds();
+
+    while ((t = now_seconds()) - t0 < seconds)
+    {
+        BOOL warm = t - t0 > 0.5;  /* the first half second is not counted */
+        double gap;
+
+        if (WaitForSingleObject(out_event, 200) != WAIT_OBJECT_0) { timeouts++; continue; }
+        t = now_seconds();
+        gap = t - last;
+        last = t;
+        events++;
+        if (warm)
+        {
+            counted++;
+            sum_gap += gap;
+            if (gap > max_gap) max_gap = gap;
+            if (gap > 1.5 * period_s) late++;
+        }
+
+        /* the input, without waiting for it */
+        if (!exclusive || WaitForSingleObject(in_event, 0) == WAIT_OBJECT_0)
+        {
+            while (SUCCEEDED(IAudioCaptureClient_GetNextPacketSize(cc, &packet)) && packet)
+            {
+                if (FAILED(IAudioCaptureClient_GetBuffer(cc, &data, &frames, &flags, NULL, NULL))) break;
+                if (warm && (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY)) discont++;
+                reservoir += frames;
+                IAudioCaptureClient_ReleaseBuffer(cc, frames);
+            }
+        }
+        if (reservoir > max_reservoir) max_reservoir = reservoir;
+        if (reservoir >= in_period) reservoir -= in_period;
+        else
+        {
+            if (warm) short_in++;
+            reservoir = 0;
+        }
+
+        if (work_ms > 0)
+        {
+            double until = now_seconds() + work_ms / 1000.0;
+            volatile double x = 1.0;
+            while (now_seconds() < until) x = x * 1.0000001 + 0.1;
+        }
+
+        if (exclusive)
+        {
+            if (SUCCEEDED(IAudioRenderClient_GetBuffer(rc, bufsize, &data)))
+            {
+                fill_tone(data, bufsize, mix, &phase);
+                IAudioRenderClient_ReleaseBuffer(rc, bufsize, 0);
+            }
+        }
+        else
+        {
+            IAudioClient_GetCurrentPadding(out, &padding);
+            if (warm && padding == 0) dry++;
+            if (bufsize - padding && SUCCEEDED(IAudioRenderClient_GetBuffer(rc, bufsize - padding, &data)))
+            {
+                fill_tone(data, bufsize - padding, mix, &phase);
+                IAudioRenderClient_ReleaseBuffer(rc, bufsize - padding, 0);
+            }
+        }
+    }
+    IAudioClient_Stop(out);
+    IAudioClient_Stop(in);
+
+    printf("events %u (%u counted, %.0f expected), mean gap %.3f ms, longest %.3f ms\n", events, counted,
+           (seconds - 0.5) / period_s, counted ? sum_gap / counted * 1000 : 0, max_gap * 1000);
+    printf("glitches: %u events late (> %.2f ms), %u periods short of input, %u output found dry, "
+           "%u input discontinuities, %u timeouts; input held at most %llu frames\n", late,
+           1.5 * period_s * 1000, short_in, dry, discont, timeouts, (unsigned long long)max_reservoir);
+
+    IAudioRenderClient_Release(rc);
+    IAudioCaptureClient_Release(cc);
+    IAudioClient_Release(out);
+    IAudioClient_Release(in);
+    CoTaskMemFree(mix);
+    CoTaskMemFree(in_mix);
+    return 0;
+}
+
 /* Plays the tone through an event-driven stream for the given time; no checks. */
 static int play_tone(IMMDevice *dev, double seconds)
 {
@@ -728,6 +899,20 @@ int main(int argc, char **argv)
                           &probe_IID_IMMDeviceEnumerator, (void **)&en);
     check(hr == S_OK, "MMDeviceEnumerator", "%#lx", hr);
     if (FAILED(hr)) return failures;
+
+    if (argc > 2 && !strcmp(argv[1], "--duplex"))
+    {
+        BOOL shared = FALSE;
+        double work = 0;
+        int i;
+
+        for (i = 3; i < argc; i++)
+        {
+            if (!strcmp(argv[i], "shared")) shared = TRUE;
+            else if (!strcmp(argv[i], "work") && i + 1 < argc) work = atof(argv[++i]);
+        }
+        return run_duplex(en, atof(argv[2]), !shared, work);
+    }
 
     if (argc > 2 && !strcmp(argv[1], "--tone"))
     {
