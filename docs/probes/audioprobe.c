@@ -680,8 +680,10 @@ done:
  * at each one it takes what the mono input has (without waiting for it, as JUCE does in
  * exclusive mode), uses one period of it, spends work_ms "processing", and writes one period.
  * Counts what a listener hears as a glitch: an event later than 1.5 periods, a period with
- * less input than one period, an output that ran dry. No checks: a measurement. */
-static int run_duplex(IMMDeviceEnumerator *en, double seconds, BOOL exclusive, double work_ms)
+ * less input than one period, an output that ran dry. No checks: a measurement. An exclusive
+ * stream may ask for a longer period, in frames, converted as JUCE converts its buffer size. */
+static int run_duplex(IMMDeviceEnumerator *en, double seconds, BOOL exclusive, double work_ms,
+                      UINT32 want_frames)
 {
     HANDLE (WINAPI *pAvSetMmThreadCharacteristicsW)(const WCHAR *, DWORD *);
     HMODULE avrt = LoadLibraryW(L"avrt.dll");
@@ -714,6 +716,13 @@ static int run_duplex(IMMDeviceEnumerator *en, double seconds, BOOL exclusive, d
     IAudioClient_GetDevicePeriod(out, &def_period, &min_period);
     IAudioClient_GetDevicePeriod(in, &def_period, &in_min_period);
     mono_of(&in_fmt, in_mix);
+
+    if (exclusive && want_frames)
+    {
+        REFERENCE_TIME want = (REFERENCE_TIME)(want_frames * 10000000.0 / mix->nSamplesPerSec + 0.5);
+        if (want > min_period) min_period = want;
+        if (want > in_min_period) in_min_period = want;
+    }
 
     if (exclusive)
     {
@@ -904,14 +913,16 @@ int main(int argc, char **argv)
     {
         BOOL shared = FALSE;
         double work = 0;
+        UINT32 frames = 0;
         int i;
 
         for (i = 3; i < argc; i++)
         {
             if (!strcmp(argv[i], "shared")) shared = TRUE;
             else if (!strcmp(argv[i], "work") && i + 1 < argc) work = atof(argv[++i]);
+            else if (!strcmp(argv[i], "period") && i + 1 < argc) frames = atoi(argv[++i]);
         }
-        return run_duplex(en, atof(argv[2]), !shared, work);
+        return run_duplex(en, atof(argv[2]), !shared, work, frames);
     }
 
     if (argc > 2 && !strcmp(argv[1], "--tone"))

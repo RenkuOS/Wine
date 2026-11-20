@@ -4,7 +4,7 @@ What could be done to improve the port, grouped by area, most useful first withi
 Each item says why it matters, and where the work goes when that is known. Items marked
 **check** describe a gap that hasn't been confirmed yet. Look before starting on one of those.
 
-State as of 2026-11-20: Wine 11.21, REVISION 13, 64-bit Windows programs only. Facts about
+State as of 2026-11-20: Wine 11.21, REVISION 14, 64-bit Windows programs only. Facts about
 the build come from that build's `config.h`, its `config.log`, and the libraries its unix
 modules link (`objdump -p`).
 
@@ -90,7 +90,8 @@ Open items from the patch table and [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRI
   mmdevapi whenever media_server runs; patches 24–26 (REVISION 12): lower latency in shared
   mode, and exclusive mode straight to the sound card; patches 27–30 (REVISION 13): exclusive
   streams with fewer channels than the device, Windows thread priorities on RenkuOS, and a
-  real-time priority for MMCSS audio tasks and the driver's event thread. See the README's
+  real-time priority for MMCSS audio tasks and the driver's event thread; patch 31 (REVISION
+  14): exclusive streams whose period is not the device's buffer. See the README's
   *Audio*. Still open:
   - the latency of a real round trip, measured (only the Media Kit's figures so far);
   - what a running stream does when the media services restart (not tried);

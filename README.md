@@ -38,7 +38,7 @@ downloads the upstream tarball (checksum pinned in the recipe) and applies the p
 app-emulation/wine/            drop-in replacement for the haikuports port directory
   wine-11.21.recipe            REVISION=10
   patches/
-    wine-11.21.patchset        the 30 patches below (this is the deliverable)
+    wine-11.21.patchset        the 31 patches below (this is the deliverable)
   additional-files/
     wine.rdef.in               Deskbar icon/version resource template
 tools/                         scripts for maintaining the port (settings: tools/local.conf.example)
@@ -61,8 +61,8 @@ TODO.md                        what could make Wine better on RenkuOS
 
 ## The patchset
 
-Thirty patches. **1–2 are from the upstream port** (see *Licensing and credit*), with original authorship preserved in each
-`From:` line. **3–30 are local.**
+Thirty-one patches. **1–2 are from the upstream port** (see *Licensing and credit*), with original authorship preserved in each
+`From:` line. **3–31 are local.**
 
 | # | Patch | Author | Why |
 |---|---|---|---|
@@ -96,6 +96,7 @@ Thirty patches. **1–2 are from the upstream port** (see *Licensing and credit*
 | 28 | server: set thread priorities on Haiku | local | `apply_thread_priority()` had no Haiku version, so every Wine thread ran at `B_NORMAL_PRIORITY`, an audio program's time-critical thread level with its GUI. NT priorities [1,15] now map to the time-shared range [1,20] (normal 10, time-critical 20); realtime NT priorities are treated as 15, as on Linux, because Wine grants the realtime class to any process and JUCE sets it, which would put its GUI there too. A thread in the real-time band is left alone. The calls are in a new `server/haiku.c`: the server has functions named like the kernel's. |
 | 29 | avrt: MMCSS audio tasks get a real-time priority on Haiku | local | `AvSetMmThreadCharacteristics()` was a stub. A thread registered as "Audio", "Capture", "Playback" or "Pro Audio" now runs at `B_REAL_TIME_DISPLAY_PRIORITY` (100, up to 102 with `AvSetMmThreadPriority`): above every window, under input_server's input thread and the Media Kit's nodes. Other tasks ("Games") are unchanged: a busy-waiting thread in the real-time band would hold a core. A new unix side, which does nothing on other systems. |
 | 30 | winemediakit.drv: the event thread in the real-time band | local | The thread that wakes the client at every period ran at `B_NORMAL_PRIORITY`, between the Media Kit's thread and an audio task's, and could delay it under load. It now runs at 102. |
+| 31 | winemediakit.drv: exclusive streams whose period is not the device's buffer | local | An exclusive stream's buffer is one period, which the device's buffers need not divide. Capture delivered nothing at a period of two input buffers or more (an audio program played silence at 256 frames on a card taking 96 at a time): its buffer was too short for the frame more than a period it waited for. It now holds a period and two input buffers, and needs only the frames a period reads. Render's event now comes when the ring has room for a period, and the ring holds one of the card's buffers more, so the client always has a period to write in, not less than one card buffer. Silence played and input dropped are reported with `WARN`. |
 
 On RenkuOS, patches 11 and 13 do nothing: its kernel has neither the LDT calls nor
 `THREAD_SET_DEBUG_REGISTERS`, so 32-bit programs exit and
@@ -161,7 +162,7 @@ cd ~/haikuports
 haikuporter -y -j8 wine-11.21
 ```
 
-The package lands in `~/haikuports/packages/wine-11.21-13-x86_64.hpkg`.
+The package lands in `~/haikuports/packages/wine-11.21-14-x86_64.hpkg`.
 
 That plain `haikuporter` build is right for a first build. **Do not rebuild a changed port
 that way:** without `-c`, haikuporter does not re-apply a changed patchset, and the revision is
@@ -250,7 +251,7 @@ directory, so an installed builtin always wins.)
 ### Installing
 
 ```sh
-pkgman install ./wine-11.21-13-x86_64.hpkg
+pkgman install ./wine-11.21-14-x86_64.hpkg
 ```
 
 - **On RenkuOS, build it there.** A package built on RenkuOS requires the build machine's
@@ -260,7 +261,7 @@ pkgman install ./wine-11.21-13-x86_64.hpkg
   refuses to install it; newer is fine, as this is a userland package, not a kernel add-on. A
   package built on another system with the same `wine-11.21-1` label does not install here,
   so do not mix builds in one repository or on one machine.
-  REVISIONs 11 to 13 were built on hrev60072+959 and require at least that. An older RenkuOS
+  REVISIONs 11 to 14 were built on hrev60072+959 and require at least that. An older RenkuOS
   updates from the package repository in the
   [nightly release](https://github.com/RenkuOS/Source/releases/tag/nightly)
   (`renkuos-x86_64-repo.tar`): `pkgman install` its `haiku`, `haiku_loader`, `haiku_devel`
@@ -446,7 +447,7 @@ WINEDEBUG=+winediag wine notepad 2>&1 | head       # the ERR above, if any
 
 ## Audio
 
-**The audio driver is `winemediakit.drv` (patches 21–27, 30).** WASAPI, winmm (`waveOut`,
+**The audio driver is `winemediakit.drv` (patches 21–27, 30, 31).** WASAPI, winmm (`waveOut`,
 `waveIn`), DirectSound and XAudio2 all go through mmdevapi, and mmdevapi picks it whenever
 media_server runs. Each stream a program opens is a node named after the program, connected
 to the system mixer, so it can be seen, and its volume set, in the Media preferences and in
@@ -483,6 +484,9 @@ driver does:
 WINEDEBUG=+mediakit,+mmdevapi wine program.exe
 ```
 
+`WINEDEBUG=warn+mediakit` alone reports, at most once a second, silence played because a
+stream's ring ran short and input dropped because the client did not read it in time.
+
 As with the graphics driver, the driver DLL loads only once the prefix's `system32` has its
 placeholder, which `wineboot` writes when it updates the prefix after a new package.
 
@@ -501,7 +505,8 @@ the patches from 4 on are one lower again than in REVISION 8's row.
 | REVISION | Notes |
 |---|---|
 | 12 | Patches 24–26: lower latency for shared streams (player buffers of the mixer's length, a 2 ms minimum period, events from the node's callbacks), exclusive streams straight to the sound card, and mmdevapi letting `winemediakit.drv` take event-driven exclusive streams. An amplifier simulator's standalone program on REVISION 11 was playable at its smallest buffer but audibly late, at 48 kHz as at 192 kHz. The patchset applies to pristine 11.21 and gives tree `b165e256`, the dev tree's. Verified from the work tree in the RenkuOS build VM: audioprobe 50/50 three times (new: an `IAudioClient3` stream at the minimum period, exclusive formats, event-driven exclusive render and capture); SIGINT to a playing process ends it with no fault. **Built** clean on that VM (hrev60072+959), 2026-11-20; `checkpkg` OK (only `/packages/wine-11.21-12/`). **Installed** the same day on the bare-metal machine of REVISION 11 (RenkuOS nightly build 94, a USB audio interface with the mixer at 192 kHz and 192-frame buffers): audioprobe 50/50 three times; a 2 ms low-latency shared stream reports 15.95 ms of stream latency (the player 13.95 ms), an exclusive one 10.45 ms (the player 8.45 ms; through the mixer on REVISION 11, the player alone reported 20.7 ms at 192 kHz and 54.7 ms at 48 kHz). Not yet listened to. |
-| 13 | Patches 27–30: an exclusive stream may have fewer channels than the device (an amplifier simulator's standalone program opened a mono exclusive input and failed with "Couldn't open the input device!"), Windows thread priorities applied on RenkuOS (all Wine threads ran at `B_NORMAL_PRIORITY`), a real-time priority for MMCSS audio tasks, and the driver's event thread in the real-time band. On REVISION 12 that program's 2 ms low-latency shared stream played with pops and crackles at 192 kHz, fewer at 48 kHz, and none at 48 kHz with 5 ms buffers. The patchset applies to pristine 11.21 and gives tree `66cd9823`, the dev tree's. Verified from the work tree in the RenkuOS build VM: audioprobe 60/60 three times (new: mono exclusive render and capture, more channels than the card refused); prioprobe: every case as expected. **Built** clean on that VM (hrev60072+959), 2026-11-20; `checkpkg` OK (only `/packages/wine-11.21-13/`). **Installed** the same day on a bare-metal RenkuOS build 91 (hrev60072+959, the VM's) with a USB audio interface at 48 kHz and 96-frame buffers: audioprobe 60/60 three times (exclusive at 2 ms: 18.70 ms of stream latency; low-latency shared: 25.20 ms); prioprobe: every case as in the VM. Not yet listened to. |
+| 13 | Patches 27–30: an exclusive stream may have fewer channels than the device (an amplifier simulator's standalone program opened a mono exclusive input and failed with "Couldn't open the input device!"), Windows thread priorities applied on RenkuOS (all Wine threads ran at `B_NORMAL_PRIORITY`), a real-time priority for MMCSS audio tasks, and the driver's event thread in the real-time band. On REVISION 12 that program's 2 ms low-latency shared stream played with pops and crackles at 192 kHz, fewer at 48 kHz, and none at 48 kHz with 5 ms buffers. The patchset applies to pristine 11.21 and gives tree `66cd9823`, the dev tree's. Verified from the work tree in the RenkuOS build VM: audioprobe 60/60 three times (new: mono exclusive render and capture, more channels than the card refused); prioprobe: every case as expected. **Built** clean on that VM (hrev60072+959), 2026-11-20; `checkpkg` OK (only `/packages/wine-11.21-13/`). **Installed** the same day on a bare-metal RenkuOS build 91 (hrev60072+959, the VM's) with a USB audio interface at 48 kHz and 96-frame buffers: audioprobe 60/60 three times (exclusive at 2 ms: 18.70 ms of stream latency; low-latency shared: 25.20 ms); prioprobe: every case as in the VM. Listened to by the user in that program: the low-latency shared stream at 128 frames (2.7 ms) played without pops, and without distortion once the system mixer's master gain was lowered from +15 dB to 0 dB; exclusive streams crackled at 96 and 128 frames, popped at 192, and from 256 on played nothing (patch 31, REVISION 14). |
+| 14 | Patch 31: exclusive streams whose period is not the sound card's buffer. Capture delivered nothing from a period of two card buffers and two frames on (the program played nothing), and a render event could leave the client less than a card buffer to write; gaps (silence played, input dropped) are now reported with `WINEDEBUG=warn+mediakit`. The patchset applies to pristine 11.21 and gives tree `d8624aaf`, the dev tree's. Verified from the work tree in the RenkuOS build VM: audioprobe 60/60 three times; `audioprobe --duplex` at 1, 1.5, 2 and 3 card buffers: input at every one. **Built** clean on that VM (hrev60072+959), 2026-11-20; `checkpkg` OK (only `/packages/wine-11.21-14/`). **Installed** the same day on the bare-metal build 91 with the USB interface at 48 kHz and 96-frame buffers: audioprobe 60/60 three times; exclusive duplex for 5 s at periods of 96, 128, 192, 256 and 384 frames: no output found dry, no period short of input, events at the period on average (at 128, gaps of one or two card buffers), one input overrun at start at 256 and 384 (28 and 92 frames). Not yet listened to. |
 | 11 | Patches 21–23: `winemediakit.drv`, a Media Kit audio driver (playback through `BSoundPlayer` and the system mixer, capture through `BMediaRecorder`), and mmdevapi trying it first. REQUIRES now lists SDL2, GStreamer with its good, bad, ugly and libav plugins, FFmpeg 6 and krb5 (see *Installing*), and winecfg has a Deskbar entry (Preferences, "Wine Configuration"), through a launcher script: a Deskbar launch passes the menu entry's own path as `argv[0]`, from which Wine picks the program. The patchset applies to pristine 11.21 and gives tree `546b789e`, the dev tree's. **Built** clean on the RenkuOS build VM (hrev60072+959), 2026-11-20; `checkpkg` OK. Verified there, from the work tree, with an emulated AC'97 card and no host audio: audioprobe 33/33 four times (endpoints from `winemediakit.drv`, events every period, position at the rate, padding drains, 8/16-bit and float streams at 22.05, 44.1 and 96 kHz, waveOut, DirectSound, capture); SIGINT to a playing process ends it with no fault on a Media Kit thread; with media_server stopped the driver reports Unavailable and mmdevapi falls back to wineoss. **Installed** 2026-11-20 on a bare-metal RenkuOS machine updated to the RenkuOS nightly build 94 (hrev60072+1108, stock kernel) over 11.21-10: pkgman resolved the new requires from HaikuPorts. A new prefix installs Wine Mono 11.3.0 in about a minute, with no hang; its 32-bit steps exit with "No LDT support in this Haiku kernel", so Mono's 32-bit half is missing, as expected on a stock kernel. audioprobe 33/33 three times, through a USB audio interface with the system mixer at 192 kHz (playback, conversions from 22.05, 44.1 and 96 kHz, waveOut, DirectSound, capture from the interface's input). Not yet listened to; the Deskbar entry not yet tried there. |
 | 10 | Patch 20 (`winerenku.drv` hosted mode: a window shown in a view of another program, for plug-in editors in a host's window). The patchset applies to pristine 11.21 and gives tree `6b9b5125`, the dev tree's. Verified before packaging, from the work tree on the RenkuOS build VM: hostprobe 20/20 three times, checked on screen by screencheck; killing the host leaves the Wine program running and killing the Wine program leaves the host running; glprobe 29/29 and d3dprobe 8/8; through a Winelib plug-in bridge, the editors of two VST2 plug-ins (Fullbucket Blooo and FB-3300, GDI) reach the screen inside a native host's view, after moving its window and after reopening. **Built** 2026-11-12 on that VM, clean (`haikuporter -y -c` then `-y -j8`, about 20 minutes): the work tree's `HEAD^{tree}` is `6b9b5125`; `tools/winework.sh checkpkg` finds `/packages/wine-11.21-10/` 27 times and no other revision's path; the package contains `winerenku.drv` (i386 and x86_64 PE) and `x86_64-unix/winerenku.so`, and its requires are unchanged from REVISION 9. **Installed** 2026-11-12 on a bare-metal RenkuOS machine over 11.21-9: the prefix update after it hung in Wine Mono's 32-bit step and was ended with `wineserver -k`, after which the prefix runs (`cmd /c ver`). Plug-in editors not yet checked there. |
 | 9 | Patch 11 (WoW64): any failure of the LDT call now exits with "No LDT support in this Haiku kernel", not only `B_BAD_HANDLER`, which the kernel never returns to the caller (`_user_generic_syscall()` answers `B_NAME_NOT_FOUND` when its only handler declines); before, 32-bit programs on RenkuOS spun on the `%fs` fault. X512's fault dump dropped from "11.8 patches", and with it the local "Do not block in the SIGSEGV handler" (was patch 4), so the patches from 4 on are one lower again: 19 patches. The patchset applies to pristine 11.21 and gives tree `63c6307a`, the dev tree's. **Built** 2026-11-11 on the RenkuOS build VM, clean: all 19 patches applied, configure found `libOSMesa.so.8`, `checkpkg` OK (only `/packages/wine-11.21-9/`). Verified from that tree on the VM's stock kernel: a 32-bit `cmd.exe` exits after 1 s with "No LDT support in this Haiku kernel (status 0x80000007)" (`B_NAME_NOT_FOUND`) and leaves no process behind; 64-bit `cmd` runs; glprobe 29/29 and d3dprobe 8/8, twice each. |
