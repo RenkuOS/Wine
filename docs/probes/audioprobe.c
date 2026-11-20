@@ -7,8 +7,9 @@
  *        wine audioprobe.exe --tone <seconds>   plays the tone only, for listening, or for
  *                                                sending the process a signal while it plays
  *
- * Plays a quiet 440 Hz tone through WASAPI (event-driven and polled), waveOut and
- * DirectSound, records a second through WASAPI, and checks that the driver is
+ * Plays a quiet 440 Hz tone through WASAPI (shared: event-driven, at the low-latency minimum
+ * period and polled; exclusive, straight to the card), waveOut and DirectSound, records
+ * through WASAPI (shared and exclusive), and checks that the driver is
  * winemediakit.drv, that events come every period, that the padding drains and that the
  * position advances at the stream's rate. Prints PASS/FAIL per check; the exit status is the
  * number of failures.
@@ -31,6 +32,7 @@
 DEFINE_GUID(probe_CLSID_MMDeviceEnumerator, 0xbcde0395, 0xe52f, 0x467c, 0x8e, 0x3d, 0xc4, 0x57, 0x92, 0x91, 0x69, 0x2e);
 DEFINE_GUID(probe_IID_IMMDeviceEnumerator, 0xa95664d2, 0x9614, 0x4f35, 0xa7, 0x46, 0xde, 0x8d, 0xb6, 0x36, 0x17, 0xe6);
 DEFINE_GUID(probe_IID_IAudioClient, 0x1cb9ad4c, 0xdbfa, 0x4c32, 0xb1, 0x78, 0xc2, 0xf5, 0x68, 0xa7, 0x03, 0xb2);
+DEFINE_GUID(probe_IID_IAudioClient3, 0x7ed4ee07, 0x8e67, 0x4cd4, 0x8c, 0x1a, 0x2b, 0x7a, 0x59, 0x87, 0xad, 0x42);
 DEFINE_GUID(probe_IID_IAudioRenderClient, 0xf294acfc, 0x3146, 0x4483, 0xa7, 0xbf, 0xad, 0xdc, 0xa7, 0xc2, 0x60, 0xe2);
 DEFINE_GUID(probe_IID_IAudioCaptureClient, 0xc8adbd64, 0xe71e, 0x48a0, 0xa4, 0xde, 0x18, 0x5c, 0x39, 0x5c, 0xd3, 0x17);
 DEFINE_GUID(probe_IID_IAudioClock, 0xcd63314f, 0x3fba, 0x4a1b, 0x81, 0x2c, 0xef, 0x96, 0x35, 0x87, 0x28, 0xe7);
@@ -184,9 +186,6 @@ static void test_render_event(IMMDevice *dev)
     check(hr == S_OK, "render: packed 24-bit at the mix rate supported", "%#lx", hr);
     CoTaskMemFree(closest); closest = NULL;
 
-    hr = IAudioClient_IsFormatSupported(ac, AUDCLNT_SHAREMODE_EXCLUSIVE, mix, NULL);
-    check(FAILED(hr), "render: exclusive mode refused", "%#lx", hr);
-
     hr = IAudioClient_Initialize(ac, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
                                  0, 0, mix, NULL);
     check(hr == S_OK, "render: initialize, event-driven", "%#lx", hr);
@@ -255,6 +254,158 @@ done:
     if (ac) IAudioClient_Release(ac);
     CoTaskMemFree(mix);
     CloseHandle(event);
+}
+
+/* Plays an initialized event-driven render stream for the given time, writing on every
+ * event: as much as there is room for (shared), or the whole buffer (exclusive, where the
+ * client fills one buffer per event). Checks the events, the position and that the client
+ * never found the buffer empty (shared) or could always get a whole buffer (exclusive). */
+static void run_render_events(const char *label, IAudioClient *ac, const WAVEFORMATEX *fmt,
+                              REFERENCE_TIME period, BOOL exclusive, double seconds)
+{
+    IAudioRenderClient *rc = NULL;
+    IAudioClock *clock = NULL;
+    HANDLE event = CreateEventW(NULL, FALSE, FALSE, NULL);
+    REFERENCE_TIME latency = 0;
+    UINT32 bufsize, padding, frames, events = 0, timeouts = 0, empty = 0, refused = 0;
+    UINT64 freq, pos0 = 0, pos1, qpc;
+    double phase = 0, t0, t1, rate;
+    char what[128];
+    BYTE *data;
+    HRESULT hr;
+
+    IAudioClient_SetEventHandle(ac, event);
+    IAudioClient_GetBufferSize(ac, &bufsize);
+    IAudioClient_GetStreamLatency(ac, &latency);
+    IAudioClient_GetService(ac, &probe_IID_IAudioRenderClient, (void **)&rc);
+    IAudioClient_GetService(ac, &probe_IID_IAudioClock, (void **)&clock);
+    IAudioClock_GetFrequency(clock, &freq);
+    snprintf(what, sizeof(what), "%s: buffer and latency", label);
+    check(bufsize > 0, what, "period %.2f ms, buffer %u frames (%.2f ms), stream latency %.2f ms",
+          period / 10000.0, bufsize, bufsize * 1000.0 / fmt->nSamplesPerSec, latency / 10000.0);
+
+    if (SUCCEEDED(IAudioRenderClient_GetBuffer(rc, bufsize, &data)))
+    {
+        fill_tone(data, bufsize, fmt, &phase);
+        IAudioRenderClient_ReleaseBuffer(rc, bufsize, 0);
+    }
+    hr = IAudioClient_Start(ac);
+    snprintf(what, sizeof(what), "%s: start", label);
+    check(hr == S_OK, what, "%#lx", hr);
+
+    t0 = t1 = now_seconds();
+    while (now_seconds() - t0 < seconds)
+    {
+        if (WaitForSingleObject(event, 500) != WAIT_OBJECT_0) { timeouts++; continue; }
+        events++;
+        if (exclusive)
+            frames = bufsize;
+        else
+        {
+            IAudioClient_GetCurrentPadding(ac, &padding);
+            if (events > 20 && !padding) empty++;
+            frames = bufsize - padding;
+        }
+        if (!frames) continue;
+        if (SUCCEEDED(hr = IAudioRenderClient_GetBuffer(rc, frames, &data)))
+        {
+            fill_tone(data, frames, fmt, &phase);
+            IAudioRenderClient_ReleaseBuffer(rc, frames, 0);
+        }
+        else if (events > 1)
+            refused++;
+        if (events == 20)
+        {
+            IAudioClock_GetPosition(clock, &pos0, &qpc);
+            t1 = now_seconds();
+        }
+    }
+    IAudioClock_GetPosition(clock, &pos1, &qpc);
+    t0 = now_seconds();
+    IAudioClient_Stop(ac);
+
+    rate = (double)(pos1 - pos0) / freq * fmt->nSamplesPerSec / (t0 - t1);
+    snprintf(what, sizeof(what), "%s: events every period", label);
+    check(timeouts == 0 && events > seconds * 10000000.0 / period * 0.7, what,
+          "%u events in %.1f s (%.0f expected), %u timeouts", events, seconds,
+          seconds * 10000000.0 / period, timeouts);
+    snprintf(what, sizeof(what), "%s: position advances at the rate", label);
+    check(fabs(rate / fmt->nSamplesPerSec - 1.0) < 0.05, what, "%.0f frames/s for %lu Hz",
+          rate, fmt->nSamplesPerSec);
+    snprintf(what, sizeof(what), exclusive ? "%s: a whole buffer at every event"
+                                           : "%s: never found empty", label);
+    check(exclusive ? refused == 0 : empty <= events / 50, what, "%u of %u events",
+          exclusive ? refused : empty, events);
+
+    IAudioClock_Release(clock);
+    IAudioRenderClient_Release(rc);
+    CloseHandle(event);
+}
+
+/* What a program asking for low latency does (IAudioClient3): a shared stream at the
+ * engine's minimum period. */
+static void test_render_low_latency(IMMDevice *dev)
+{
+    IAudioClient3 *ac3 = NULL;
+    WAVEFORMATEX *mix = NULL;
+    UINT32 def_frames, unit, min_frames, max_frames;
+    HRESULT hr;
+
+    if (FAILED(hr = IMMDevice_Activate(dev, &probe_IID_IAudioClient3, CLSCTX_ALL, NULL, (void **)&ac3)))
+    {
+        check(FALSE, "low latency: activate IAudioClient3", "%#lx", hr);
+        return;
+    }
+    IAudioClient3_GetMixFormat(ac3, &mix);
+    hr = IAudioClient3_GetSharedModeEnginePeriod(ac3, mix, &def_frames, &unit, &min_frames, &max_frames);
+    check(hr == S_OK, "low latency: engine periods", "default %u, minimum %u frames (%.2f ms)",
+          def_frames, min_frames, min_frames * 1000.0 / mix->nSamplesPerSec);
+    hr = IAudioClient3_InitializeSharedAudioStream(ac3, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, min_frames,
+                                                   mix, NULL);
+    check(hr == S_OK, "low latency: initialize at the minimum period", "%#lx", hr);
+    if (SUCCEEDED(hr))
+        run_render_events("low latency", (IAudioClient *)ac3, mix,
+                          (REFERENCE_TIME)min_frames * 10000000 / mix->nSamplesPerSec, FALSE, 2.0);
+    CoTaskMemFree(mix);
+    IAudioClient3_Release(ac3);
+}
+
+/* Exclusive mode: the sound card's own rate and channels, any sample format; event-driven at
+ * the minimum period, one whole buffer per event. */
+static void test_render_exclusive(IMMDevice *dev)
+{
+    IAudioClient *ac = NULL;
+    WAVEFORMATEX *mix = NULL;
+    WAVEFORMATEXTENSIBLE fmt;
+    REFERENCE_TIME def_period, min_period;
+    HRESULT hr;
+
+    if (FAILED(hr = IMMDevice_Activate(dev, &probe_IID_IAudioClient, CLSCTX_ALL, NULL, (void **)&ac)))
+    {
+        check(FALSE, "exclusive: activate", "%#lx", hr);
+        return;
+    }
+    IAudioClient_GetMixFormat(ac, &mix);
+    IAudioClient_GetDevicePeriod(ac, &def_period, &min_period);
+
+    hr = IAudioClient_IsFormatSupported(ac, AUDCLNT_SHAREMODE_EXCLUSIVE, mix, NULL);
+    check(hr == S_OK, "exclusive: mix format supported", "%#lx", hr);
+    make_pcm(&fmt, mix->nSamplesPerSec, mix->nChannels, 16, FALSE);
+    hr = IAudioClient_IsFormatSupported(ac, AUDCLNT_SHAREMODE_EXCLUSIVE, &fmt.Format, NULL);
+    check(hr == S_OK, "exclusive: 16-bit at the card's rate supported", "%#lx", hr);
+    make_pcm(&fmt, mix->nSamplesPerSec == 44100 ? 48000 : 44100, mix->nChannels, 16, FALSE);
+    hr = IAudioClient_IsFormatSupported(ac, AUDCLNT_SHAREMODE_EXCLUSIVE, &fmt.Format, NULL);
+    check(hr == AUDCLNT_E_UNSUPPORTED_FORMAT, "exclusive: another rate refused", "%lu Hz: %#lx",
+          fmt.Format.nSamplesPerSec, hr);
+
+    hr = IAudioClient_Initialize(ac, AUDCLNT_SHAREMODE_EXCLUSIVE, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+                                 min_period, min_period, mix, NULL);
+    check(hr == S_OK, "exclusive: initialize, event-driven, minimum period", "%#lx", hr);
+    if (SUCCEEDED(hr))
+        run_render_events("exclusive", ac, mix, min_period, TRUE, 2.0);
+
+    CoTaskMemFree(mix);
+    IAudioClient_Release(ac);
 }
 
 /* Polled stream at another rate and format, converted by the system mixer. */
@@ -428,6 +579,58 @@ done:
     CoTaskMemFree(mix);
 }
 
+/* Exclusive, event-driven capture in the input's own format: a period at every event. */
+static void test_capture_exclusive(IMMDevice *dev)
+{
+    IAudioClient *ac = NULL;
+    IAudioCaptureClient *cc = NULL;
+    WAVEFORMATEX *mix = NULL;
+    REFERENCE_TIME def_period, min_period;
+    HANDLE event = CreateEventW(NULL, FALSE, FALSE, NULL);
+    UINT32 packet, frames, total = 0, events = 0, timeouts = 0;
+    DWORD flags;
+    double t0;
+    BYTE *data;
+    HRESULT hr;
+
+    if (FAILED(hr = IMMDevice_Activate(dev, &probe_IID_IAudioClient, CLSCTX_ALL, NULL, (void **)&ac)))
+    {
+        check(FALSE, "exclusive capture: activate", "%#lx", hr);
+        return;
+    }
+    IAudioClient_GetMixFormat(ac, &mix);
+    IAudioClient_GetDevicePeriod(ac, &def_period, &min_period);
+    hr = IAudioClient_Initialize(ac, AUDCLNT_SHAREMODE_EXCLUSIVE, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+                                 min_period, min_period, mix, NULL);
+    check(hr == S_OK, "exclusive capture: initialize, event-driven, minimum period", "%#lx", hr);
+    if (FAILED(hr)) goto done;
+    IAudioClient_SetEventHandle(ac, event);
+    IAudioClient_GetService(ac, &probe_IID_IAudioCaptureClient, (void **)&cc);
+    IAudioClient_Start(ac);
+    t0 = now_seconds();
+    while (now_seconds() - t0 < 1.5)
+    {
+        if (WaitForSingleObject(event, 500) != WAIT_OBJECT_0) { timeouts++; continue; }
+        events++;
+        while (SUCCEEDED(IAudioCaptureClient_GetNextPacketSize(cc, &packet)) && packet)
+        {
+            if (FAILED(IAudioCaptureClient_GetBuffer(cc, &data, &frames, &flags, NULL, NULL))) break;
+            total += frames;
+            IAudioCaptureClient_ReleaseBuffer(cc, frames);
+        }
+    }
+    IAudioClient_Stop(ac);
+    check(total > mix->nSamplesPerSec * 1.5 * 0.7 && timeouts == 0, "exclusive capture: frames arrive",
+          "%u frames in 1.5 s at %lu Hz, %u events, %u timeouts", total, mix->nSamplesPerSec,
+          events, timeouts);
+
+done:
+    if (cc) IAudioCaptureClient_Release(cc);
+    IAudioClient_Release(ac);
+    CoTaskMemFree(mix);
+    CloseHandle(event);
+}
+
 /* Plays the tone through an event-driven stream for the given time; no checks. */
 static int play_tone(IMMDevice *dev, double seconds)
 {
@@ -491,6 +694,8 @@ int main(int argc, char **argv)
     if ((dev = default_device(en, eRender, "render endpoint")))
     {
         test_render_event(dev);
+        test_render_low_latency(dev);
+        test_render_exclusive(dev);
         test_render_convert(dev, 44100, 16, FALSE);
         test_render_convert(dev, 22050, 8, FALSE);
         test_render_convert(dev, 96000, 32, TRUE);
@@ -503,6 +708,7 @@ int main(int argc, char **argv)
     if (!no_capture && (dev = default_device(en, eCapture, "capture endpoint")))
     {
         test_capture(dev);
+        test_capture_exclusive(dev);
         IMMDevice_Release(dev);
     }
 

@@ -4,7 +4,7 @@ What could be done to improve the port, grouped by area, most useful first withi
 Each item says why it matters, and where the work goes when that is known. Items marked
 **check** describe a gap that hasn't been confirmed yet. Look before starting on one of those.
 
-State as of 2026-11-20: Wine 11.21, REVISION 11, 64-bit Windows programs only. Facts about
+State as of 2026-11-20: Wine 11.21, REVISION 12, 64-bit Windows programs only. Facts about
 the build come from that build's `config.h`, its `config.log`, and the libraries its unix
 modules link (`objdump -p`).
 
@@ -87,8 +87,9 @@ Open items from the patch table and [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRI
 
 - [x] **A Media Kit audio driver.** `winemediakit.drv`, patches 21–23 (REVISION 11): playback
   through `BSoundPlayer` and the system mixer, capture through `BMediaRecorder`, chosen by
-  mmdevapi whenever media_server runs. See the README's *Audio*. Still open:
-  - exclusive mode (refused today);
+  mmdevapi whenever media_server runs; patches 24–26 (REVISION 12): lower latency in shared
+  mode, and exclusive mode straight to the sound card. See the README's *Audio*. Still open:
+  - the latency of a real round trip, measured (only the Media Kit's figures so far);
   - what a running stream does when the media services restart (not tried);
   - listing hardware outputs and inputs as endpoints of their own, besides the mixer and the
     default input.
