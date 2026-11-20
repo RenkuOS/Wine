@@ -111,6 +111,14 @@ static void make_pcm(WAVEFORMATEXTENSIBLE *fmt, DWORD rate, WORD channels, WORD 
     fmt->SubFormat = is_float ? probe_SUBTYPE_FLOAT : probe_SUBTYPE_PCM;
 }
 
+/* The mix format with one channel, as JUCE asks for one: float, the mix format's mask. */
+static void mono_of(WAVEFORMATEXTENSIBLE *fmt, const WAVEFORMATEX *mix)
+{
+    make_pcm(fmt, mix->nSamplesPerSec, 1, 32, TRUE);
+    if (mix->wFormatTag == WAVE_FORMAT_EXTENSIBLE)
+        fmt->dwChannelMask = ((const WAVEFORMATEXTENSIBLE *)mix)->dwChannelMask;
+}
+
 static IMMDevice *default_device(IMMDeviceEnumerator *en, EDataFlow flow, const char *label)
 {
     IMMDevice *dev = NULL;
@@ -398,14 +406,37 @@ static void test_render_exclusive(IMMDevice *dev)
     check(hr == AUDCLNT_E_UNSUPPORTED_FORMAT, "exclusive: another rate refused", "%lu Hz: %#lx",
           fmt.Format.nSamplesPerSec, hr);
 
+    /* fewer channels than the card, as a program asks that uses only the first: JUCE keeps
+     * the card's channel mask */
+    mono_of(&fmt, mix);
+    hr = IAudioClient_IsFormatSupported(ac, AUDCLNT_SHAREMODE_EXCLUSIVE, &fmt.Format, NULL);
+    check(hr == S_OK, "exclusive: one channel supported", "%#lx", hr);
+    make_pcm(&fmt, mix->nSamplesPerSec, mix->nChannels + 1, 16, FALSE);
+    hr = IAudioClient_IsFormatSupported(ac, AUDCLNT_SHAREMODE_EXCLUSIVE, &fmt.Format, NULL);
+    check(hr == AUDCLNT_E_UNSUPPORTED_FORMAT, "exclusive: more channels than the card refused",
+          "%u channels: %#lx", fmt.Format.nChannels, hr);
+
     hr = IAudioClient_Initialize(ac, AUDCLNT_SHAREMODE_EXCLUSIVE, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
                                  min_period, min_period, mix, NULL);
     check(hr == S_OK, "exclusive: initialize, event-driven, minimum period", "%#lx", hr);
     if (SUCCEEDED(hr))
         run_render_events("exclusive", ac, mix, min_period, TRUE, 2.0);
+    IAudioClient_Release(ac);
+
+    mono_of(&fmt, mix);
+    if (SUCCEEDED(hr = IMMDevice_Activate(dev, &probe_IID_IAudioClient, CLSCTX_ALL, NULL, (void **)&ac)))
+    {
+        hr = IAudioClient_Initialize(ac, AUDCLNT_SHAREMODE_EXCLUSIVE, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+                                     min_period, min_period, &fmt.Format, NULL);
+        check(hr == S_OK, "exclusive mono: initialize, event-driven, minimum period", "%#lx", hr);
+        if (SUCCEEDED(hr))
+            run_render_events("exclusive mono", ac, &fmt.Format, min_period, TRUE, 2.0);
+        IAudioClient_Release(ac);
+    }
+    else
+        check(FALSE, "exclusive mono: activate", "%#lx", hr);
 
     CoTaskMemFree(mix);
-    IAudioClient_Release(ac);
 }
 
 /* Polled stream at another rate and format, converted by the system mixer. */
@@ -580,11 +611,15 @@ done:
 }
 
 /* Exclusive, event-driven capture in the input's own format: a period at every event. */
-static void test_capture_exclusive(IMMDevice *dev)
+/* mono: one channel, as a program that uses only the first input asks */
+static void test_capture_exclusive(IMMDevice *dev, BOOL mono)
 {
+    const char *label = mono ? "exclusive mono capture" : "exclusive capture";
+    char what[96];
     IAudioClient *ac = NULL;
     IAudioCaptureClient *cc = NULL;
-    WAVEFORMATEX *mix = NULL;
+    WAVEFORMATEX *mix = NULL, *fmt;
+    WAVEFORMATEXTENSIBLE mono_fmt;
     REFERENCE_TIME def_period, min_period;
     HANDLE event = CreateEventW(NULL, FALSE, FALSE, NULL);
     UINT32 packet, frames, total = 0, events = 0, timeouts = 0;
@@ -595,14 +630,22 @@ static void test_capture_exclusive(IMMDevice *dev)
 
     if (FAILED(hr = IMMDevice_Activate(dev, &probe_IID_IAudioClient, CLSCTX_ALL, NULL, (void **)&ac)))
     {
-        check(FALSE, "exclusive capture: activate", "%#lx", hr);
+        snprintf(what, sizeof(what), "%s: activate", label);
+        check(FALSE, what, "%#lx", hr);
         return;
     }
     IAudioClient_GetMixFormat(ac, &mix);
     IAudioClient_GetDevicePeriod(ac, &def_period, &min_period);
+    fmt = mix;
+    if (mono)
+    {
+        mono_of(&mono_fmt, mix);
+        fmt = &mono_fmt.Format;
+    }
     hr = IAudioClient_Initialize(ac, AUDCLNT_SHAREMODE_EXCLUSIVE, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
-                                 min_period, min_period, mix, NULL);
-    check(hr == S_OK, "exclusive capture: initialize, event-driven, minimum period", "%#lx", hr);
+                                 min_period, min_period, fmt, NULL);
+    snprintf(what, sizeof(what), "%s: initialize, event-driven, minimum period", label);
+    check(hr == S_OK, what, "%#lx", hr);
     if (FAILED(hr)) goto done;
     IAudioClient_SetEventHandle(ac, event);
     IAudioClient_GetService(ac, &probe_IID_IAudioCaptureClient, (void **)&cc);
@@ -620,7 +663,8 @@ static void test_capture_exclusive(IMMDevice *dev)
         }
     }
     IAudioClient_Stop(ac);
-    check(total > mix->nSamplesPerSec * 1.5 * 0.7 && timeouts == 0, "exclusive capture: frames arrive",
+    snprintf(what, sizeof(what), "%s: frames arrive", label);
+    check(total > mix->nSamplesPerSec * 1.5 * 0.7 && timeouts == 0, what,
           "%u frames in 1.5 s at %lu Hz, %u events, %u timeouts", total, mix->nSamplesPerSec,
           events, timeouts);
 
@@ -708,7 +752,8 @@ int main(int argc, char **argv)
     if (!no_capture && (dev = default_device(en, eCapture, "capture endpoint")))
     {
         test_capture(dev);
-        test_capture_exclusive(dev);
+        test_capture_exclusive(dev, FALSE);
+        test_capture_exclusive(dev, TRUE);
         IMMDevice_Release(dev);
     }
 
