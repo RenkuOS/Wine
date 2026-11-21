@@ -70,18 +70,18 @@ Planned in [docs/VULKAN-PLAN.md](docs/VULKAN-PLAN.md), written against Mesa 26.3
 
 - [ ] **Current Mesa and Vulkan on RenkuOS.** RenkuOS has Mesa 22.0.5 and no Vulkan driver
   installed. Mesa removed OSMesa in 25.1, so moving to a current Mesa means patch 19's
-  software GL moves to win32u's EGL surfaceless path. Mesa's EGL Haiku driver supports that
+  software GL moves to win32u's EGL surfaceless path. Mesa's EGL driver for RenkuOS supports that
   path (plan §3.4).
 - [ ] **Vulkan presentation, so DXVK and vkd3d-proton can work.** Mesa has no Vulkan window
-  system for Haiku, so lavapipe offers no `VK_KHR_swapchain`, and DXVK requires it. The plan:
+  system for RenkuOS, so lavapipe offers no `VK_KHR_swapchain`, and DXVK requires it. The plan:
   - a RenkuOS surface extension, registered with Khronos;
-  - a Haiku back end in Mesa's WSI;
+  - a RenkuOS back end in Mesa's WSI;
   - the platform added to the Vulkan loader;
   - `winerenku.drv/vulkan.c` in this port.
 
   lavapipe 26.3.1 already has the features DXVK and vkd3d-proton require (plan §3.3).
 - [ ] **Hardware OpenGL and Vulkan.** Needs GPU drivers for Mesa, which expects Linux's DRM
-  interface, and Zink in the EGL Haiku driver. Long-term RenkuOS work (plan §5 F).
+  interface, and Zink in Mesa's EGL driver for RenkuOS. Long-term RenkuOS work (plan §5 F).
 
 ## 5. Input: game controllers
 

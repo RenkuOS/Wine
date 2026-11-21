@@ -6,7 +6,14 @@ rendering (lavapipe) comes first so that it works on any computer. Hardware driv
 one GPU family at a time.
 
 This is a fresh design: a RenkuOS window-system platform inside Mesa's own Vulkan code, not a
-layer that intercepts calls. Nothing here builds on earlier Vulkan work for Haiku.
+layer that intercepts calls. Nothing here builds on earlier Vulkan window-system work for this
+OS family.
+
+**Names.** The new pieces are RenkuOS's and are named for it: a RenkuOS surface extension, a
+RenkuOS platform in the Vulkan loader, and `wsi_common_renku.cpp` in Mesa. Where this plan
+says `haiku`, it is quoting an upstream name that RenkuOS inherits: Mesa's platform switch
+(`-Dplatforms=haiku`, `with_platform_haiku`), its file names (`egl_haiku.cpp`, `hgl`), and
+the compiler's `__HAIKU__` macro on RenkuOS (AGENTS.md §6).
 
 Every claim cites the source it was read from: a release's tree (path and line), or a probe
 run on RenkuOS. Items marked **check** have not been verified yet.
@@ -19,7 +26,7 @@ Latest releases as of 2026-11-21, from each project's release tags:
 
 | Project | Release | Why it matters here |
 |---|---|---|
-| Mesa | 26.3.1 | lavapipe, the Vulkan WSI code, EGL on Haiku |
+| Mesa | 26.3.1 | lavapipe, the Vulkan WSI code, EGL on RenkuOS |
 | Vulkan-Loader | v1.4.369 | `libvulkan.so.1`; manages surfaces |
 | Vulkan-Headers | v1.4.369 | `vk.xml`, `vk_icd.h` |
 | DXVK | v3.1.1 | Direct3D 8–11 |
@@ -51,13 +58,14 @@ Probed on the build VM, 2026-11-21, hrev60072+959, with `probes/vkenum.c` and
 
 ## 3. What is missing, read from the sources
 
-### 3.1 Mesa has no Vulkan window system for Haiku
+### 3.1 Mesa has no Vulkan window system for RenkuOS
 
-- Mesa's `platforms` option includes `haiku` (`meson.options:15`), but it builds only the
-  OpenGL side: the `hgl` frontend and sw winsys (`src/gallium/meson.build`) and the EGL
-  Haiku driver (`src/egl/meson.build`).
+- Mesa's `platforms` option includes `haiku` (`meson.options:15`), the switch RenkuOS
+  builds Mesa with. It builds only the OpenGL side: the `hgl` frontend and sw winsys
+  (`src/gallium/meson.build`) and the EGL driver in `src/egl/drivers/haiku/`
+  (`src/egl/meson.build`).
 - `src/vulkan/wsi/meson.build` builds x11, wayland, win32, metal and display back ends,
-  and `wsi_common_headless.c` everywhere except Windows. There is no Haiku back end.
+  and `wsi_common_headless.c` everywhere except Windows. There is no back end for RenkuOS.
 - **Without a platform there is no swapchain.** lavapipe advertises `VK_KHR_swapchain`
   only when a window-system platform is built (`src/gallium/frontends/lavapipe/lvp_device.c:66-72`
   defines `LVP_USE_WSI_PLATFORM` for Wayland, Win32, XCB, Xlib and Metal; lines 222-226).
@@ -75,11 +83,11 @@ Probed on the build VM, 2026-11-21, hrev60072+959, with `probes/vkenum.c` and
 - **Platforms are set up in one place:** `wsi_device_init` calls each back end's
   `wsi_*_init_wsi` (`wsi_common.c:243-273`).
 
-### 3.2 Vulkan itself has no Haiku platform
+### 3.2 Vulkan itself has no RenkuOS platform
 
 - **The registry.** `vk.xml` v1.4.369 lists 18 platforms (xlib, xcb, wayland, win32,
-  metal, screen, ohos, …), none of them Haiku. `vk_icd.h` has a fixed
-  `VK_ICD_WSI_PLATFORM_*` enum (lines 105-121), again without Haiku.
+  metal, screen, ohos, …), none of them RenkuOS (nor Haiku). `vk_icd.h` has a fixed
+  `VK_ICD_WSI_PLATFORM_*` enum (lines 105-121), again without one.
 - **The loader must be patched; a driver can't add a platform on its own.**
   - The loader resolves unknown commands only as device or physical-device commands
     (`loader/unknown_function_handling.h`). A `vkCreate…SurfaceKHR` that takes a
@@ -126,24 +134,25 @@ extension should be registered.**
 - **check:** vkd3d-proton's descriptor limits on lavapipe, read from a running device and
   not from the source.
 
-### 3.4 OpenGL: OSMesa is gone, EGL on Haiku replaces it
+### 3.4 OpenGL: OSMesa is gone, EGL replaces it
 
 - Mesa removed OSMesa in 25.1.0 (`docs/relnotes/25.1.0.rst`, "Remove osmesa"). Patch 19
   draws software OpenGL with `libOSMesa.so.8`, so it cannot move to a current Mesa as it is.
 - **The replacement is already in both projects.**
-  - Mesa 26.3.1's EGL Haiku driver starts on the surfaceless, Haiku and device platforms
+  - Mesa 26.3.1's EGL driver for RenkuOS (`src/egl/drivers/haiku/`) starts on the
+    surfaceless, native and device platforms
     on the hgl software winsys (llvmpipe). It offers pbuffers, surfaceless contexts and
     `EGL_KHR_create_context` (`src/egl/drivers/haiku/egl_haiku.cpp:333-410`).
   - win32u's default EGL path asks for exactly that platform
     (`egldrv_init_egl_platform` sets `EGL_PLATFORM_SURFACELESS_MESA`,
     `dlls/win32u/opengl.c:1260-1262`).
 - **Things to fix or set on the way:**
-  - EGL is off by default on Haiku (`meson.build:571-573`,
+  - EGL is off by default on this platform (`meson.build:571-573`,
     `.disable_auto_if(with_platform_haiku)`). HaikuPorts' 25.3.6 recipe sets
     `-Degl=enabled`.
   - The driver prints debug lines to stdout (`printf("haiku_create_pbuffer_surface\n")`,
     `egl_haiku.cpp:138`), which a Mesa patch should remove.
-  - The Haiku EGL driver knows only the software winsys; there is no Zink in `hgl` or
+  - That EGL driver knows only the software winsys; there is no Zink in `hgl` or
     `winsys/sw/hgl`. Hardware OpenGL through Zink on a Vulkan GPU driver is new Mesa
     work.
 - **check:** whether win32u's EGL path, with winerenku.drv presenting the pbuffer, passes
@@ -155,8 +164,12 @@ extension should be registered.**
    - Its create-info names a `BView`, the way `VK_EXT_metal_surface` names a `CAMetalLayer`.
    - **check**: its name and struct, decided with RenkuOS and Khronos; the `BView` or
      `BWindow` choice; and how a present from a render thread locks the window's looper.
-2. **A Haiku back end in Mesa** (`src/vulkan/wsi/wsi_common_haiku.cpp`), built under the
-   existing `with_platform_haiku` (`meson.build:500`).
+2. **A RenkuOS back end in Mesa** (`src/vulkan/wsi/wsi_common_renku.cpp`), built under
+   Mesa's existing platform switch, `with_platform_haiku` (`meson.build:500`), which is what
+   RenkuOS's Mesa build already sets.
+   - **check**: whether to use that switch or add a `renku` platform of Mesa's own. The
+     existing switch carries the OpenGL side (`hgl`, EGL) as well. A separate platform would
+     have to bring those along, or leave them out.
    - It starts with the CPU-image and buffer-blit swapchains: the finished image goes into
      a `BBitmap` that is drawn into the view. That works on lavapipe and on any GPU driver.
    - FIFO pacing comes from `BScreen::WaitForRetrace` (**check** what RenkuOS's display
@@ -187,7 +200,7 @@ E change this port.
   **check**: what depends on Mesa 22.0.5 today (BGLView programs, GLInfo, the demos, and
   this port's `libOSMesa` requirement).
 - **B. The surface extension and the loader patch.**
-- **C. `wsi_common_haiku.cpp`**, plus the platform line in lavapipe, then in RADV, ANV and
+- **C. `wsi_common_renku.cpp`**, plus the platform line in lavapipe, then in RADV, ANV and
   NVK. Test with a native vkcube on lavapipe.
 - **D. Wine OpenGL on EGL:** patch 19 moves from OSMesa to win32u's EGL surfaceless path,
   and the recipe's requirements change from `libosmesa` to `libEGL`. NATIVE-DRIVER-PLAN.md
