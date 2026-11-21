@@ -678,12 +678,18 @@ done:
 /* What an audio program's duplex loop does (JUCE's WASAPI thread, for one): one thread,
  * registered as an MMCSS "Pro Audio" task, woken by the output's events at the minimum period;
  * at each one it takes what the mono input has (without waiting for it, as JUCE does in
- * exclusive mode), uses one period of it, spends work_ms "processing", and writes one period.
+ * exclusive mode), uses one period of it, spends work_ms "processing", and writes one period;
+ * every 25 periods it is stall_ms later still, as a program is when its GUI or the system
+ * keeps the CPU from it now and then. Input lost shows as a discontinuity, as the driver
+ * flags the packet after it.
  * Counts what a listener hears as a glitch: an event later than 1.5 periods, a period with
  * less input than one period, an output that ran dry. No checks: a measurement. An exclusive
  * stream may ask for a longer period, in frames, converted as JUCE converts its buffer size. */
+static int verbose; /* --duplex: prints what each period short of input found, and with
+                     * verbose twice what the periods around a few stalls found */
+
 static int run_duplex(IMMDeviceEnumerator *en, double seconds, BOOL exclusive, double work_ms,
-                      UINT32 want_frames)
+                      double stall_ms, UINT32 want_frames)
 {
     HANDLE (WINAPI *pAvSetMmThreadCharacteristicsW)(const WCHAR *, DWORD *);
     HMODULE avrt = LoadLibraryW(L"avrt.dll");
@@ -698,7 +704,9 @@ static int run_duplex(IMMDeviceEnumerator *en, double seconds, BOOL exclusive, d
     HANDLE in_event = CreateEventW(NULL, FALSE, FALSE, NULL);
     UINT32 bufsize, period, padding, frames, packet, in_period;
     UINT32 events = 0, late = 0, timeouts = 0, short_in = 0, dry = 0, discont = 0, counted = 0;
-    UINT64 reservoir = 0, max_reservoir = 0;
+    UINT64 reservoir = 0, max_reservoir = 0, held_before;
+    UINT32 got;
+    BOOL in_set;
     double phase = 0, t0, t, last, max_gap = 0, sum_gap = 0, period_s;
     DWORD flags, task_index = 0;
     const char *mode = exclusive ? "exclusive" : "low latency shared";
@@ -765,8 +773,8 @@ static int run_duplex(IMMDeviceEnumerator *en, double seconds, BOOL exclusive, d
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
 
     printf("duplex, %s: %lu Hz, period %u frames (%.2f ms), output buffer %u frames, "
-           "mono input, %.2f ms of work a period, %.0f s\n", mode, mix->nSamplesPerSec, period,
-           period_s * 1000, bufsize, work_ms, seconds);
+           "mono input, %.2f ms of work a period, %.2f ms more every 25, %.0f s\n", mode,
+           mix->nSamplesPerSec, period, period_s * 1000, bufsize, work_ms, stall_ms, seconds);
 
     if (SUCCEEDED(IAudioRenderClient_GetBuffer(rc, bufsize, &data)))
         IAudioRenderClient_ReleaseBuffer(rc, bufsize, AUDCLNT_BUFFERFLAGS_SILENT);
@@ -793,27 +801,43 @@ static int run_duplex(IMMDeviceEnumerator *en, double seconds, BOOL exclusive, d
         }
 
         /* the input, without waiting for it */
-        if (!exclusive || WaitForSingleObject(in_event, 0) == WAIT_OBJECT_0)
+        held_before = reservoir;
+        got = 0;
+        in_set = !exclusive || WaitForSingleObject(in_event, 0) == WAIT_OBJECT_0;
+        if (in_set)
         {
             while (SUCCEEDED(IAudioCaptureClient_GetNextPacketSize(cc, &packet)) && packet)
             {
                 if (FAILED(IAudioCaptureClient_GetBuffer(cc, &data, &frames, &flags, NULL, NULL))) break;
                 if (warm && (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY)) discont++;
                 reservoir += frames;
+                got += frames;
                 IAudioCaptureClient_ReleaseBuffer(cc, frames);
             }
         }
         if (reservoir > max_reservoir) max_reservoir = reservoir;
+        if (verbose > 1 && events >= 100 && events < 180 && (events - 1) % 25 <= 4)
+            printf("  event %u (%u after a stall) at %.3f ms: gap %.2f ms, input event %s, got %u, "
+                   "held %llu before\n", events, (events - 1) % 25, (t - t0) * 1000, gap * 1000,
+                   in_set ? "set" : "not set", got, held_before);
         if (reservoir >= in_period) reservoir -= in_period;
         else
         {
+            if (warm && verbose && short_in < 20)
+            {
+                if (!in_set) IAudioCaptureClient_GetNextPacketSize(cc, &packet);
+                printf("  short at event %u (%u after a stall): gap %.2f ms, input event %s, "
+                       "got %u, held %llu before%s\n", events, (events - 1) % 25, gap * 1000,
+                       in_set ? "set" : "not set", got, held_before,
+                       !in_set && packet ? ", a packet was there" : "");
+            }
             if (warm) short_in++;
             reservoir = 0;
         }
 
-        if (work_ms > 0)
+        if (work_ms > 0 || (stall_ms > 0 && events % 25 == 0))
         {
-            double until = now_seconds() + work_ms / 1000.0;
+            double until = now_seconds() + (work_ms + (events % 25 ? 0 : stall_ms)) / 1000.0;
             volatile double x = 1.0;
             while (now_seconds() < until) x = x * 1.0000001 + 0.1;
         }
@@ -912,7 +936,7 @@ int main(int argc, char **argv)
     if (argc > 2 && !strcmp(argv[1], "--duplex"))
     {
         BOOL shared = FALSE;
-        double work = 0;
+        double work = 0, stall = 0;
         UINT32 frames = 0;
         int i;
 
@@ -920,9 +944,11 @@ int main(int argc, char **argv)
         {
             if (!strcmp(argv[i], "shared")) shared = TRUE;
             else if (!strcmp(argv[i], "work") && i + 1 < argc) work = atof(argv[++i]);
+            else if (!strcmp(argv[i], "stall") && i + 1 < argc) stall = atof(argv[++i]);
+            else if (!strcmp(argv[i], "verbose")) verbose++;
             else if (!strcmp(argv[i], "period") && i + 1 < argc) frames = atoi(argv[++i]);
         }
-        return run_duplex(en, atof(argv[2]), !shared, work, frames);
+        return run_duplex(en, atof(argv[2]), !shared, work, stall, frames);
     }
 
     if (argc > 2 && !strcmp(argv[1], "--tone"))
