@@ -6,7 +6,7 @@ support; a stock kernel runs Win64 executables only."
 HOMEPAGE="https://www.winehq.org/"
 COPYRIGHT="1993-2026 the Wine project authors"
 LICENSE="GNU LGPL v2.1"
-REVISION="10"
+REVISION="16"
 SOURCE_URI="https://github.com/wine-mirror/wine/archive/refs/tags/wine-${portVersion}.tar.gz"
 CHECKSUM_SHA256="046cb0519b7d385be7912304910ccde9e3c0268ebdce7ef35a3c14446cfb8029"
 SOURCE_DIR="wine-wine-${portVersion}"
@@ -45,9 +45,27 @@ PROVIDES="
 	"
 REQUIRES="
 	haiku$secondaryArchSuffix
+	ffmpeg6$secondaryArchSuffix
+	gst_plugins_bad$secondaryArchSuffix
+	gst_plugins_good$secondaryArchSuffix
+	gst_plugins_libav$secondaryArchSuffix
+	gst_plugins_ugly$secondaryArchSuffix
+	lib:libcom_err$secondaryArchSuffix
 	lib:libfreetype$secondaryArchSuffix
+	lib:libglib_2.0$secondaryArchSuffix
 	lib:libgnutls$secondaryArchSuffix
+	lib:libgobject_2.0$secondaryArchSuffix
+	lib:libgssapi_krb5$secondaryArchSuffix
+	lib:libgstaudio_1.0$secondaryArchSuffix
+	lib:libgstbase_1.0$secondaryArchSuffix
+	lib:libgstreamer_1.0$secondaryArchSuffix
+	lib:libgsttag_1.0$secondaryArchSuffix
+	lib:libgstvideo_1.0$secondaryArchSuffix
+	lib:libintl$secondaryArchSuffix
+	lib:libk5crypto$secondaryArchSuffix
+	lib:libkrb5$secondaryArchSuffix
 	lib:libosmesa$secondaryArchSuffix
+	lib:libSDL2_2.0$secondaryArchSuffix
 	lib:libstdc++$secondaryArchSuffix
 	lib:libusb_1.0$secondaryArchSuffix
 	lib:libvulkan$secondaryArchSuffix
@@ -67,6 +85,23 @@ REQUIRES="
 # libstdc++.so.6. libbe.so itself ships in the haiku package.
 # lib:libusb_1.0 (package libusb) is what wineusb.so links; plain lib:libusb is
 # the 0.1 API from libusb_compat and is used by nothing here.
+# Media: winegstreamer.so links GStreamer core, base, audio, video and tag (and
+# glib, gobject, libintl), for Media Foundation, DirectShow and WMReader
+# playback; it finds demuxers and decoders at run time, so the plugin packages
+# that carry them (good, bad, ugly, libav) are required too. winedmo.so links
+# FFmpeg 6's libavcodec.so.60, libavformat.so.60 and libavutil.so.58. ffmpeg8
+# provides lib:libavcodec as well (version 62), so the package is named, not
+# the library.
+# lib:libSDL2_2.0 (package libsdl2): winebus.so dlopen()s libSDL2-2.0.so.0 for
+# game controllers, so haikuporter cannot see it.
+# Kerberos: kerberos.so links krb5, k5crypto, com_err and gssapi_krb5 (package
+# krb5), for Kerberos and Negotiate logins.
+# Optional, not required: sane.so (sane_backends), gphoto2.so (libgphoto2),
+# wpcap.so (libpcap), opencl.so (an OpenCL ICD loader). Without their library
+# that module does not load; install it for scanners, cameras, packet capture
+# or OpenCL.
+# The Media Kit audio driver, winemediakit.so, links libmedia and libbe from
+# the haiku package.
 REPLACES="
 	wine_bin
 	"
@@ -79,7 +114,6 @@ BUILD_REQUIRES="
 	libgphoto2${secondaryArchSuffix}_devel # Optional
 	libpcap${secondaryArchSuffix}_devel # Optional
 	libusb${secondaryArchSuffix}_devel # Optional
-	opensound$secondaryArchSuffix # Optional, for audio support
 	samba4${secondaryArchSuffix}_devel # Optional
 	sane_backends${secondaryArchSuffix}_devel # Optional
 	devel:libdbus_1$secondaryArchSuffix # Optional
@@ -122,10 +156,12 @@ BUILD()
 	# no prefix can be created. Without SONAME_LIBEGL, win32u's egl_init returns
 	# FALSE. OpenGL comes from winerenku.drv's own OSMesa backend instead, which
 	# configure looks for separately (GL/osmesa.h, libOSMesa) and requires.
+	# --without-oss: audio goes through the Media Kit (winemediakit.drv); wineoss
+	# is not built.
 	LDFLAGS=-lnetwork runConfigure ./configure \
 		--enable-archs=i386,x86_64 \
 		--disable-tests \
-		--without-wayland --without-x --without-opengl
+		--without-wayland --without-x --without-opengl --without-oss
 
 	make $jobArgs
 }
@@ -151,6 +187,24 @@ INSTALL()
 	mv $prefix/lib/wine/x86_64-unix/wine $prefix/lib/wine/x86_64-unix/Wine
 	ln -s $prefix/lib/wine/x86_64-unix/Wine $prefix/lib/wine/x86_64-unix/wine
 
-	# This link doesn't work when invoked from the Deskbar menu
-	#addPreferencesDeskbarSymlink $prefix/bin/winecfg "Wine Configuration"
+	# winecfg in the Deskbar's Preferences menu. The menu entry cannot link to
+	# bin/winecfg itself: a Deskbar launch passes the path of the entry it was
+	# given as argv[0] (BRoster::_TranslateRef keeps the link, Roster.cpp), and
+	# Wine picks the program from argv[0]'s name (check_command_line in
+	# dlls/ntdll/unix/loader.c), so an entry named "Wine Configuration" started
+	# wine with no program, which only prints its usage. The entry links to a
+	# script that runs winecfg by its own name, with Wine's icon as its
+	# BEOS:ICON attribute so the menu shows it.
+	local launcherDir=$dataDir/wine
+	local launcher=$launcherDir/winecfg-launcher
+	mkdir -p $launcherDir
+	cat > $launcher <<-EOF
+		#!/bin/sh
+		exec "$binDir/winecfg" "\$@"
+	EOF
+	chmod 755 $launcher
+	sed -n '/^resource vector_icon/,/^};/p' wine.rdef > wine-icon.rdef
+	rc -o wine-icon.rsrc wine-icon.rdef
+	resattr -O -o $launcher wine-icon.rsrc
+	addPreferencesDeskbarSymlink $launcher "Wine Configuration"
 }
