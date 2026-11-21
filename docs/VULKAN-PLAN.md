@@ -1,0 +1,229 @@
+# Plan: Vulkan on RenkuOS, for DXVK, vkd3d-proton and games
+
+Goal: Direct3D 9–12 games run through Wine on RenkuOS on every machine, through Vulkan:
+DXVK for Direct3D 8–11, vkd3d-proton (or Wine's own vkd3d) for Direct3D 12. Software
+rendering (lavapipe) comes first so that it works on any computer. Hardware drivers follow,
+one GPU family at a time.
+
+This is a fresh design: a RenkuOS window-system platform inside Mesa's own Vulkan code, not a
+layer that intercepts calls. Nothing here builds on earlier Vulkan work for Haiku.
+
+Every claim cites the source it was read from: a release's tree (path and line), or a probe
+run on RenkuOS. Items marked **check** have not been verified yet.
+
+---
+
+## 1. Releases this plan is written against
+
+Latest releases as of 2026-11-21, from each project's release tags:
+
+| Project | Release | Why it matters here |
+|---|---|---|
+| Mesa | 26.3.1 | lavapipe, the Vulkan WSI code, EGL on Haiku |
+| Vulkan-Loader | v1.4.369 | `libvulkan.so.1`; manages surfaces |
+| Vulkan-Headers | v1.4.369 | `vk.xml`, `vk_icd.h` |
+| DXVK | v3.1.1 | Direct3D 8–11 |
+| vkd3d-proton | v3.1 | Direct3D 12 |
+
+Wine 11.21's winevulkan is generated from `vk.xml` 1.4.363
+(`dlls/winevulkan/make_vulkan:65`).
+
+## 2. What RenkuOS has today
+
+Probed on the build VM, 2026-11-21, hrev60072+959, with `probes/vkenum.c` and
+`probes/vkext.c`:
+
+- **Packages:** Mesa 22.0.5-3 (`mesa`, `mesa_devel`, `mesa_swpipe`) and `vulkan_loader`
+  1.4.367.
+- **No Vulkan driver is installed.** The loader searches the four `add-ons/vulkan/icd.d`
+  folders and finds no manifest (`VK_LOADER_DEBUG=driver`). `vkCreateInstance` returns
+  -9 (`VK_ERROR_INCOMPATIBLE_DRIVER`).
+- **The only instance extensions are the loader's own:** `VK_EXT_debug_report`,
+  `VK_EXT_debug_utils`, `VK_KHR_portability_enumeration`,
+  `VK_LUNARG_direct_driver_loading`. There is no surface extension of any kind.
+- **lavapipe exists only in the old release.** The repository offers `mesa_lavapipe`
+  22.0.5-3. It could not be installed in the VM, which failed to download from any
+  repository ("Operation not supported"), so it has not been run.
+- **HaikuPorts has a Mesa 25.3.6 recipe** that builds EGL (glvnd) and lavapipe with
+  `-Dplatforms=haiku -Dvulkan-drivers=swrast`. Its patchset has two patches: renderdoc's
+  Haiku platform, and the EGL Haiku build. Neither adds Vulkan presentation. The
+  repository still serves 22.0.5.
+
+## 3. What is missing, read from the sources
+
+### 3.1 Mesa has no Vulkan window system for Haiku
+
+- Mesa's `platforms` option includes `haiku` (`meson.options:15`), but it builds only the
+  OpenGL side: the `hgl` frontend and sw winsys (`src/gallium/meson.build`) and the EGL
+  Haiku driver (`src/egl/meson.build`).
+- `src/vulkan/wsi/meson.build` builds x11, wayland, win32, metal and display back ends,
+  and `wsi_common_headless.c` everywhere except Windows. There is no Haiku back end.
+- **Without a platform there is no swapchain.** lavapipe advertises `VK_KHR_swapchain`
+  only when a window-system platform is built (`src/gallium/frontends/lavapipe/lvp_device.c:66-72`
+  defines `LVP_USE_WSI_PLATFORM` for Wayland, Win32, XCB, Xlib and Metal; lines 222-226).
+  DXVK refuses a device without `VK_KHR_swapchain` (`src/dxvk/dxvk_device_info.cpp`,
+  `ENABLE_EXT(khrSwapchain, true)`).
+- **Mesa already has the pieces a new platform needs.** It has CPU-image and buffer-blit
+  swapchains (`wsi_configure_cpu_image`, `wsi_configure_buffer_image`,
+  `WSI_SWAPCHAIN_BUFFER_BLIT`, `src/vulkan/wsi/wsi_common.c`). The Win32 back end
+  (`wsi_common_win32.cpp`) uses them both for lavapipe and for GPU drivers.
+- **Each driver lists the platforms it supports:** `LVP_USE_WSI_PLATFORM`,
+  `RADV_USE_WSI_PLATFORM` (`src/amd/vulkan/radv_wsi.h:18`), `ANV_USE_WSI_PLATFORM`
+  (`src/intel/vulkan/anv_api_version.h:11`), `NVK_USE_WSI_PLATFORM`
+  (`src/nouveau/vulkan/nvk_physical_device.h:109`) and others. A new platform is one line
+  in each.
+- **Platforms are set up in one place:** `wsi_device_init` calls each back end's
+  `wsi_*_init_wsi` (`wsi_common.c:243-273`).
+
+### 3.2 Vulkan itself has no Haiku platform
+
+- **The registry.** `vk.xml` v1.4.369 lists 18 platforms (xlib, xcb, wayland, win32,
+  metal, screen, ohos, …), none of them Haiku. `vk_icd.h` has a fixed
+  `VK_ICD_WSI_PLATFORM_*` enum (lines 105-121), again without Haiku.
+- **The loader must be patched; a driver can't add a platform on its own.**
+  - The loader resolves unknown commands only as device or physical-device commands
+    (`loader/unknown_function_handling.h`). A `vkCreate…SurfaceKHR` that takes a
+    `VkInstance` is neither.
+  - Every call that takes a `VkSurfaceKHR` goes through the loader's own surface table
+    (`loader/wsi.c`, `surface_index`). Only the create functions the loader knows fill it
+    (`docs/LoaderDriverInterface.md`, "Handling KHR Surface Objects in WSI Extensions").
+  - The QNX Screen platform (`VK_QNX_screen_surface`, `VK_USE_PLATFORM_SCREEN_QNX` in
+    `loader/wsi.c`) is a recent, self-contained example to follow.
+- **Wine has to know the extension too.** winevulkan generates its extension tables from
+  `vk.xml`. Host-only window-system extensions such as `VK_EXT_metal_surface` are listed
+  in `UNEXPOSED_EXTENSIONS` and `UNEXPOSED_PLATFORMS` (`dlls/winevulkan/make_vulkan:125-147`).
+
+So one surface extension touches four projects: Vulkan-Headers, Vulkan-Loader, Mesa and
+Wine. Registered with Khronos, it reaches all four through their normal updates. Kept
+local, every one of them carries a patch, including Wine's generated files. **The
+extension should be registered.**
+
+### 3.3 What DXVK and vkd3d-proton need, and lavapipe 26.3.1 has
+
+- **DXVK v3.1.1** asks for Vulkan 1.3 (`src/dxvk/dxvk_instance.h:12`). It requires:
+  - core 1.0–1.3 features, including `geometryShader`, `textureCompressionBC`,
+    `bufferDeviceAddress`, `timelineSemaphore`, `dynamicRendering` and `synchronization2`;
+  - `VK_EXT_robustness2` (`robustBufferAccess2`, `nullDescriptor`),
+    `VK_KHR_load_store_op_none`, `VK_KHR_maintenance5`, `VK_KHR_maintenance6` and
+    `VK_KHR_swapchain` (`src/dxvk/dxvk_device_info.cpp:826-1062`).
+- **vkd3d-proton v3.1** needs (README, "Drivers"):
+  - Vulkan 1.3;
+  - descriptor indexing with at least 1,000,000 update-after-bind descriptors;
+  - `samplerMirrorClampToEdge` and `shaderDrawParameters`;
+  - `VK_EXT_robustness2` and `VK_KHR_push_descriptor`.
+
+  It recommends `VK_EXT_image_view_min_lod`, `VK_EXT_mutable_descriptor_type` and
+  `VK_EXT_descriptor_buffer`.
+- **lavapipe in Mesa 26.3.1:**
+  - reports Vulkan 1.4 with LLVM 10 or newer (`lvp_device.c:75-79`);
+  - enables every extension above, plus `VK_EXT_graphics_pipeline_library`
+    (`lvp_device.c:181-331`);
+  - sets `textureCompressionBC`, `bufferDeviceAddress`, `robustBufferAccess2` and
+    `nullDescriptor`;
+  - reports `geometryShader` when the gallium screen has geometry shaders (llvmpipe).
+
+  The only thing missing is the swapchain (§3.1).
+- **check:** vkd3d-proton's descriptor limits on lavapipe, read from a running device and
+  not from the source.
+
+### 3.4 OpenGL: OSMesa is gone, EGL on Haiku replaces it
+
+- Mesa removed OSMesa in 25.1.0 (`docs/relnotes/25.1.0.rst`, "Remove osmesa"). Patch 19
+  draws software OpenGL with `libOSMesa.so.8`, so it cannot move to a current Mesa as it is.
+- **The replacement is already in both projects.**
+  - Mesa 26.3.1's EGL Haiku driver starts on the surfaceless, Haiku and device platforms
+    on the hgl software winsys (llvmpipe). It offers pbuffers, surfaceless contexts and
+    `EGL_KHR_create_context` (`src/egl/drivers/haiku/egl_haiku.cpp:333-410`).
+  - win32u's default EGL path asks for exactly that platform
+    (`egldrv_init_egl_platform` sets `EGL_PLATFORM_SURFACELESS_MESA`,
+    `dlls/win32u/opengl.c:1260-1262`).
+- **Things to fix or set on the way:**
+  - EGL is off by default on Haiku (`meson.build:571-573`,
+    `.disable_auto_if(with_platform_haiku)`). HaikuPorts' 25.3.6 recipe sets
+    `-Degl=enabled`.
+  - The driver prints debug lines to stdout (`printf("haiku_create_pbuffer_surface\n")`,
+    `egl_haiku.cpp:138`), which a Mesa patch should remove.
+  - The Haiku EGL driver knows only the software winsys; there is no Zink in `hgl` or
+    `winsys/sw/hgl`. Hardware OpenGL through Zink on a Vulkan GPU driver is new Mesa
+    work.
+- **check:** whether win32u's EGL path, with winerenku.drv presenting the pbuffer, passes
+  the GL gates of NATIVE-DRIVER-PLAN.md §6 on Mesa 26.3.1.
+
+## 4. Design
+
+1. **A RenkuOS surface extension**, registered with Khronos.
+   - Its create-info names a `BView`, the way `VK_EXT_metal_surface` names a `CAMetalLayer`.
+   - **check**: its name and struct, decided with RenkuOS and Khronos; the `BView` or
+     `BWindow` choice; and how a present from a render thread locks the window's looper.
+2. **A Haiku back end in Mesa** (`src/vulkan/wsi/wsi_common_haiku.cpp`), built under the
+   existing `with_platform_haiku` (`meson.build:500`).
+   - It starts with the CPU-image and buffer-blit swapchains: the finished image goes into
+     a `BBitmap` that is drawn into the view. That works on lavapipe and on any GPU driver.
+   - FIFO pacing comes from `BScreen::WaitForRetrace` (**check** what RenkuOS's display
+     drivers return).
+   - Faster paths (GPU-shared buffers, overlays, the GPU driver's own scan-out) come later,
+     behind the same extension.
+3. **The loader and headers** get the new platform, following QNX Screen.
+4. **winerenku.drv** gets `dlls/winerenku.drv/vulkan.c`, a `pVulkanInit` returning four
+   `vulkan_driver_funcs` (`include/wine/vulkan_driver.h:359`), as `winemac.drv/vulkan.c`
+   does in 119 lines.
+   - `vulkan_surface_create` gives the extension the child view that patch 19 already
+     makes for OpenGL (`be_layer_create`). The existing `client_surface` code
+     (`dlls/winerenku.drv/opengl.c:277`) already moves and resizes that view.
+   - `map_instance_extensions` pairs `VK_KHR_win32_surface` with the RenkuOS extension.
+   - With no extension present, Wine behaves as it does today.
+   - **check:** clipped windows. win32u passes an `hdc` when the client area is offscreen
+     (`include/wine/gdi_driver.h:265`). Patch 19 uses that GDI path for GL. For Vulkan the
+     frame would have to be read back first; until then, Vulkan in a clipped window may be
+     unsupported.
+
+## 5. Order of work
+
+Steps A–C are RenkuOS work and live outside this repo, like the kernel patches. Steps D and
+E change this port.
+
+- **A. Current Mesa and Vulkan on RenkuOS:** Mesa 26.3.1 built with `-Dplatforms=haiku
+  -Degl=enabled -Dvulkan-drivers=swrast`, and Vulkan-Loader and Vulkan-Headers 1.4.369.
+  **check**: what depends on Mesa 22.0.5 today (BGLView programs, GLInfo, the demos, and
+  this port's `libOSMesa` requirement).
+- **B. The surface extension and the loader patch.**
+- **C. `wsi_common_haiku.cpp`**, plus the platform line in lavapipe, then in RADV, ANV and
+  NVK. Test with a native vkcube on lavapipe.
+- **D. Wine OpenGL on EGL:** patch 19 moves from OSMesa to win32u's EGL surfaceless path,
+  and the recipe's requirements change from `libosmesa` to `libEGL`. NATIVE-DRIVER-PLAN.md
+  §6's gates must pass again.
+- **E. Wine Vulkan:** `winerenku.drv/vulkan.c`, and the extension in winevulkan
+  (`make_vulkan`). Gates:
+
+  | Gate | What has to work |
+  |---|---|
+  | V1 | A Win32 Vulkan program gets a `VK_KHR_win32_surface` swapchain and shows frames in its window, right way up, right colours. |
+  | V2 | wined3d with `renderer=vulkan` creates D3D9 and D3D11 devices and presents. |
+  | V3 | Wine's own d3d12 (vkd3d) creates a device and presents. |
+  | V4 | DXVK v3.1.1 in a prefix: a Direct3D 11 program runs and its HUD reports lavapipe. |
+  | V5 | vkd3d-proton v3.1 in a prefix: a Direct3D 12 program runs. |
+  | V6 | A resize, a minimize and restore, and a swapchain recreated with the window left on screen. |
+
+- **F. Hardware drivers.** Mesa's GPU drivers (RADV, ANV, NVK) expect Linux's kernel
+  graphics interface (DRM). One way to cover AMD, Intel and NVIDIA together is a DRM
+  compatibility layer in the RenkuOS kernel, as FreeBSD's drm-kmod does. That is a very
+  large RenkuOS project. Until then, every machine renders in software.
+
+## 6. Other things games need
+
+Already in [TODO.md](../TODO.md); listed here in order of what most games need first:
+
+1. 32-bit programs (WoW64, §2): many games, and most older ones, are 32-bit.
+2. Display mode changes and full-screen (§3).
+3. Raw mouse input and `ClipCursor` (§3), for mouse look.
+4. Game controllers (§5).
+5. Faster synchronisation (§8).
+
+DXVK and vkd3d-proton are Windows DLLs installed into a prefix. They could later ship as a
+RenkuOS package with a script that installs them into a prefix, as Proton does. Steam
+itself doesn't provide them.
+
+Games protected by kernel anti-cheat are out of reach.
+
+**check:** whether the current Steam client for Windows is 64-bit only, and whether
+steamwebhelper (Chromium) runs under this port.
