@@ -29,7 +29,7 @@
 #      committed;
 #   4. removes the worktree. Branch renku-<version> stays in the dev tree.
 # Then: build it, which needs a clean `haikuporter -c` (a new tarball), test it, update the
-# README's patch table and revision history, and commit.
+# patch table in PATCHES.md, the README's revision history, and commit.
 
 set -eu
 

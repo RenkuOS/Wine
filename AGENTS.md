@@ -1,7 +1,7 @@
 # Working on renku-wine-port
 
 Rules and workflow for anyone changing this port, person or coding agent. They are binding for
-every change. README.md has the patch table, the build steps and the history; this file says
+every change. README.md has the build steps and the history, PATCHES.md the patch table; this file says
 how to work.
 
 ## What this repo is
@@ -123,7 +123,7 @@ Do not re-derive or contradict them without new evidence.
   licence's attribution trail: keep them, and never fold their work into a local patch. They
   are not frozen, though: a hunk or a whole patch this port does not need (one for a driver
   it does not build, say) may be dropped, or a better way taken. The patch then keeps its
-  author, its commit body says what was removed and why, and the README's *Dropped* section
+  author, its commit body says what was removed and why, and PATCHES.md's *Dropped* section
   lists it. Anything still used from them stays credited.
 - **Local patches carry a real author**, never a placeholder: check
   `git log --format='%h %an <%ae> %s' pristine-<version>..HEAD` in the dev tree.
@@ -167,8 +167,8 @@ applies the patchset on a new branch in a worktree beside the dev tree, and prin
 driver interfaces changed (`WINE_GDI_DRIVER_VERSION` and the others, win32u, the reference
 drivers winemac.drv and winewayland.drv): `winerenku.drv` follows those. Resolve conflicts
 there, then `tools/rebase.sh --finish <version>` writes the recipe and the patchset. Build it
-cleanly, test, update the README's patch table and history, commit. README.md, *Moving to a
-new Wine release*, has the details.
+cleanly, test, update the patch table in PATCHES.md and the README's history, commit.
+README.md, *Moving to a new Wine release*, has the details.
 
 ## 5. Honest reporting
 
@@ -177,7 +177,7 @@ new Wine release*, has the details.
 - GUI behaviour is verified by a person running it on RenkuOS. Report what was run and what was
   seen, and by whom.
 - When a patch is dropped, deferred or known broken, record it in its commit message and in the
-  README table, not only in conversation.
+  patch table (PATCHES.md), not only in conversation.
 
 ## 6. Scope and provenance
 

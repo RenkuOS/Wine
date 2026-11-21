@@ -50,7 +50,7 @@ nothing until the kernel supports it.
 
 ## 3. The graphics driver (`winerenku.drv`)
 
-Open items from the patch table and [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRIVER-PLAN.md):
+Open items from the patch table ([PATCHES.md](PATCHES.md)) and [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRIVER-PLAN.md):
 
 - [ ] Dead (accent) keys. win32u's layout tables have none, so an accent types at once.
 - [ ] Input methods (IME), for Chinese, Japanese and Korean input, through RenkuOS's input
