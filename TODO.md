@@ -41,6 +41,12 @@ nothing until the kernel supports it.
   there.
 - [ ] **check:** faults in threads Wine didn't create (Be API looper threads), and shared file
   mappings. Another Haiku-family port needed kernel fixes for both.
+- [ ] **A toolchain identity of RenkuOS's own:** its own target triple and a predefined
+  RenkuOS macro. Today the compiler identifies RenkuOS as Haiku (`__HAIKU__`, and meson's
+  `host_machine.system()` is `haiku`), so Mesa and every port build RenkuOS as Haiku. This
+  is a RenkuOS-wide decision: every port's `__HAIKU__` and configure checks would need to
+  accept the new name, this one included. It unblocks Mesa's `renku` platform
+  ([docs/VULKAN-PLAN.md](docs/VULKAN-PLAN.md) §4).
 
 ## 3. The graphics driver (`winerenku.drv`)
 
@@ -74,8 +80,8 @@ Planned in [docs/VULKAN-PLAN.md](docs/VULKAN-PLAN.md), written against Mesa 26.3
   path (plan §3.4).
 - [ ] **Vulkan presentation, so DXVK and vkd3d-proton can work.** Mesa has no Vulkan window
   system for RenkuOS, so lavapipe offers no `VK_KHR_swapchain`, and DXVK requires it. The plan:
-  - a RenkuOS surface extension, registered with Khronos;
-  - a RenkuOS back end in Mesa's WSI;
+  - a RenkuOS surface extension, `VK_RENKU_surface`, registered with Khronos;
+  - a RenkuOS back end in Mesa's WSI, `wsi_common_renku.cpp`;
   - the platform added to the Vulkan loader;
   - `winerenku.drv/vulkan.c` in this port.
 

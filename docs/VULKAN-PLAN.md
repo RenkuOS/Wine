@@ -160,23 +160,42 @@ extension should be registered.**
 
 ## 4. Design
 
-1. **A RenkuOS surface extension**, registered with Khronos.
+**Naming rule:** everything new is named for RenkuOS now. Only the build switch keeps the
+inherited name, until RenkuOS's toolchain has an identity of its own (below).
+
+1. **A RenkuOS surface extension, `VK_RENKU_surface`**, on a `renku` platform
+   (`VK_USE_PLATFORM_RENKU`), registered with Khronos under a `RENKU` vendor tag.
+   - **Precedent:** OS projects register a tag and name their surface after it:
+     `VK_QNX_screen_surface` (tag `QNX`, platform `screen`) and `VK_OHOS_surface` (tag
+     `OHOS`, platform `ohos`) in `vk.xml` v1.4.369.
    - Its create-info names a `BView`, the way `VK_EXT_metal_surface` names a `CAMetalLayer`.
-   - **check**: its name and struct, decided with RenkuOS and Khronos; the `BView` or
-     `BWindow` choice; and how a present from a render thread locks the window's looper.
-2. **A RenkuOS back end in Mesa** (`src/vulkan/wsi/wsi_common_renku.cpp`), built under
-   Mesa's existing platform switch, `with_platform_haiku` (`meson.build:500`), which is what
-   RenkuOS's Mesa build already sets.
-   - **check**: whether to use that switch or add a `renku` platform of Mesa's own. The
-     existing switch carries the OpenGL side (`hgl`, EGL) as well. A separate platform would
-     have to bring those along, or leave them out.
+   - **check**: the exact struct; the `BView` or `BWindow` choice; and how a present from a
+     render thread locks the window's looper.
+   - **check**: Khronos' process for a new vendor tag, and who registers it for RenkuOS.
+2. **A RenkuOS back end in Mesa**, `src/vulkan/wsi/wsi_common_renku.cpp`.
+   - It uses the Be API and Mesa's common WSI code only, and nothing from the inherited
+     OpenGL side (`hgl`, the EGL driver), so it can move to another build switch with a
+     one-line `meson.build` change.
+   - **The build switch for now is Mesa's existing `with_platform_haiku`**
+     (`meson.build:500`), because RenkuOS's toolchain still identifies itself that way.
+     - Mesa picks the platform from the build machine's OS name: `host_machine.system() ==
+       'haiku'` gives `_platforms = ['haiku']` (`meson.build:485-486`).
+     - RenkuOS's compiler predefines `__HAIKU__`. The RenkuOS source (6d022dab7b, 2026-11-17)
+       defines no RenkuOS macro of its own.
+     - A `renku` platform in Mesa today would only be a second name for the same switch,
+       kept in step by hand.
+   - **When RenkuOS gets its own toolchain identity** (a target triple of its own and a
+     predefined RenkuOS macro, TODO.md §2), Mesa gets a real `renku` platform. The back end
+     moves to it, and the inherited OpenGL side follows.
    - It starts with the CPU-image and buffer-blit swapchains: the finished image goes into
      a `BBitmap` that is drawn into the view. That works on lavapipe and on any GPU driver.
    - FIFO pacing comes from `BScreen::WaitForRetrace` (**check** what RenkuOS's display
      drivers return).
    - Faster paths (GPU-shared buffers, overlays, the GPU driver's own scan-out) come later,
      behind the same extension.
-3. **The loader and headers** get the new platform, following QNX Screen.
+3. **The loader and headers** get the `renku` platform, following QNX Screen. Their
+   platform guard is `VK_USE_PLATFORM_RENKU`, set by whatever build switch is current, so
+   the toolchain change later doesn't touch their code.
 4. **winerenku.drv** gets `dlls/winerenku.drv/vulkan.c`, a `pVulkanInit` returning four
    `vulkan_driver_funcs` (`include/wine/vulkan_driver.h:359`), as `winemac.drv/vulkan.c`
    does in 119 lines.
@@ -199,7 +218,8 @@ E change this port.
   -Degl=enabled -Dvulkan-drivers=swrast`, and Vulkan-Loader and Vulkan-Headers 1.4.369.
   **check**: what depends on Mesa 22.0.5 today (BGLView programs, GLInfo, the demos, and
   this port's `libOSMesa` requirement).
-- **B. The surface extension and the loader patch.**
+- **B. `VK_RENKU_surface`:** the vendor tag and extension registered with Khronos, then
+  the loader and headers patch.
 - **C. `wsi_common_renku.cpp`**, plus the platform line in lavapipe, then in RADV, ANV and
   NVK. Test with a native vkcube on lavapipe.
 - **D. Wine OpenGL on EGL:** patch 19 moves from OSMesa to win32u's EGL surfaceless path,
