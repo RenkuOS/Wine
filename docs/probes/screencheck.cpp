@@ -45,8 +45,8 @@ int main(void)
         {
             const unsigned char *p = (const unsigned char *)bitmap->Bits();
             color_space space = bitmap->ColorSpace();
-            if (space == B_RGB32 || space == B_RGBA32)
-                got = (p[2] << 16) | (p[1] << 8) | p[0];  /* B, G, R, X in memory */
+            if (space == B_RGB32 || space == B_RGBA32 || space == B_RGB24)
+                got = (p[2] << 16) | (p[1] << 8) | p[0];  /* B, G, R(, X) in memory */
             else
                 fprintf(stdout, "      screen colour space %#x not handled\n", (unsigned)space);
             delete bitmap;

@@ -81,6 +81,15 @@ Mesa 26.3.1, libglvnd 1.7.0 and Vulkan-Loader and Vulkan-Headers 1.4.369, built 
   `4.6 (Compatibility Profile) Mesa 26.3.1` on llvmpipe. A framebuffer object cleared to
   green reads back `00ff00ff`. On Mesa 22.0.5, `eglInitialize` failed. There is no GLES
   config.
+- **Native OpenGL kit programs work on the new libGL.** `probes/glviewprobe.cpp`, 9/9 three
+  times: a `BGLView` (libglvnd's, on Mesa's EGL driver for RenkuOS) reports
+  `4.6 (Compatibility Profile) Mesa 26.3.1` on llvmpipe. The pattern it draws reads back
+  from the screen the right way up and in the right colours, and after a resize the added
+  area draws too. The window was seen on screen. GLInfo and GLTeapot (system package) start,
+  keep running and quit cleanly. GLTeapot's window changes from second to second, so it
+  animates. GLInfo logs one Mesa error: it always asks for the `ARB_imaging` convolution
+  limits (`src/tests/kits/opengl/glinfo/CapabilitiesView.cpp:143-148`), which Mesa does not
+  have.
 
 ## 3. What is missing, read from the sources
 
@@ -176,8 +185,9 @@ extension should be registered.**
   - EGL is off by default on this platform (`meson.build:571-573`,
     `.disable_auto_if(with_platform_haiku)`). HaikuPorts' 25.3.6 recipe sets
     `-Degl=enabled`.
-  - The driver prints debug lines to stdout (`printf("haiku_create_pbuffer_surface\n")`,
-    `egl_haiku.cpp:138`), which a Mesa patch should remove.
+  - The driver prints debug lines to stdout when it creates a surface
+    (`egl_haiku.cpp:96`, `130`, `138`), which a Mesa patch should remove. Every `BGLView`
+    program prints `haiku_create_window_surface`.
   - That EGL driver knows only the software winsys; there is no Zink in `hgl` or
     `winsys/sw/hgl`. Hardware OpenGL through Zink on a Vulkan GPU driver is new Mesa
     work.
@@ -258,8 +268,7 @@ E change this port.
 
   On the VM, installing Mesa 26 needed only two removals: `mesa_swpipe` (Mesa 22's renderer,
   which `mesa_eglvnd` replaces) and this port's package, which requires `libosmesa`.
-  **check**: `BGLView` programs (GLInfo, GLTeapot) on the new libGL. They need someone to
-  look at the screen.
+  `BGLView` programs work on the new libGL (§2.1).
 - **B. `VK_RENKU_surface`:** the vendor tag and extension registered with Khronos, then
   the loader and headers patch.
 - **C. `wsi_common_renku.cpp`**, plus the platform line in lavapipe, then in RADV, ANV and
