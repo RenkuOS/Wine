@@ -6529,35 +6529,56 @@ index 3176d6b1..fc428255 100644
 2.47.3
 
 
-From 2f3e5433c2d94d014aa6ce8b7ca095c234918a6d Mon Sep 17 00:00:00 2001
+From ef6cf670dada548ece2253b726e24ed89483ceda Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 19:52:17 +1000
-Subject: [PATCH 18/31] winerenku.drv: OpenGL through OSMesa.
+Subject: [PATCH 18/31] winerenku.drv: OpenGL through EGL.
 
-Mesa on RenkuOS has no DRI swrast module and no EGL platform Wine can
-use (eglInitialize fails), so the driver had no OpenGL, and wined3d,
-and with it every Direct3D program, could not create a device: plug-in
-editors that draw with GL or D3D stayed blank. OSMesa does work: it
-gives a windowless desktop GL 4.5 compatibility (or core) context on
-llvmpipe, rendering into plain memory.
+The driver had no OpenGL, and wined3d, and with it every Direct3D
+program, could not create a device: plug-in editors that draw with GL
+or D3D stayed blank. Mesa 26.3.1, built for RenkuOS, has an EGL driver
+that gives desktop GL 4.6 (compatibility or core) on llvmpipe. Until
+REVISION 16 this patch used OSMesa from Mesa 22.0.5 instead, whose EGL
+could not be initialized; Mesa removed OSMesa in 25.1.
 
-The GL half of opengl.c is the OSMesa backend that patch 8 of the
-11.19 set put in winewayland.drv, moved here. It plugs into win32u
-through struct opengl_driver_funcs only (WINE_OPENGL_DRIVER_VERSION 41,
-as in 11.19), and sets no p_init_egl_platform, so win32u runs no EGL
-setup; the port still configures --without-opengl, so win32u does not
-load libEGL either. What carried over: WGL_TYPE_RGBA_ARB as the pixel
-type (PFD_TYPE_RGBA is 0, which opengl32 reads as "no ARB attributes"
-and then calls an entry point that is never set), contexts from
-OSMesaCreateContextAttribs with 3.2 for an unversioned core request,
-a 1x1 null surface for win32u's internal contexts, back buffers mapped
-onto OSMesa's single front buffer, a resize that rebinds a current
-context before the old buffer is freed, broken_sharing.
+The GL half of opengl.c plugs into win32u's own EGL code, as
+winewayland.drv does: pixel formats from the EGL configs, contexts and
+pbuffers are win32u's (egldrv_* in dlls/win32u/opengl.c), and the
+driver adds the display and the window surfaces.
+- The display is the default one (p_init_egl_platform sets no type, so
+  win32u calls eglGetDisplay(EGL_DEFAULT_DISPLAY)), Mesa's native
+  platform for RenkuOS, the only one on which it makes window surfaces;
+  win32u's default, the surfaceless platform, refuses them.
+- A window surface's native window is a BitmapHook (be_opengl.cpp),
+  the interface Mesa's EGL driver for RenkuOS calls and libglvnd's
+  BGLView implements: Mesa asks it the window's size, and every swap
+  hands it the BBitmap llvmpipe rendered into. Mesa installs no header
+  for it, so its declaration (src/gallium/winsys/sw/hgl/
+  hgl_sw_winsys.h) is repeated, with the same virtual functions in the
+  same order. Mesa pads the bitmap (a 200x100 surface had a 256x128
+  bitmap), so each frame's size is the size Mesa read last. Mesa calls
+  the hook once more when it really destroys the surface, which for a
+  surface still current is after eglDestroySurface returns, so the hook
+  frees itself when both that call and the driver's release have come.
+- Mesa reads a window's size only when the surface is made current and
+  after a swap. opengl32 flushes before glViewport, glClear,
+  glReadPixels and glDrawPixels, so on GL_FLUSH_UPDATED a surface that
+  is current is made current again: the frame drawn next has the new
+  size. Without that, the first frame after a resize was drawn at the
+  old size.
+- Mesa makes a BBitmap for every frame buffer, which needs the
+  BApplication's app_server connection, so creating a hook starts it.
+  wined3d makes its first context on a window that is never shown, and
+  without this the BBitmap constructor stopped the program.
+- Every Mesa surface is double-buffered, so front-buffer drawing goes to
+  the back buffer, and opengl32 turns a front-buffer flush into a swap,
+  as on winewayland.drv. Mesa's EGL driver has no swap interval.
 
-Presentation is new. The driver creates the client surfaces
-(CreateClientSurface), and shows a GL window's frames in one of two
-ways, chosen again on every update (win32u updates a client surface
-when a window of its top-level moves, and before every present):
+Presenting is unchanged from the OSMesa version, apart from the row
+length: the driver creates the client surfaces (CreateClientSurface),
+and shows a GL window's frames in one of two ways, chosen again on
+every update (win32u updates a client surface when a window of its
+top-level moves, and before every present):
 - A layer: a BView of its own in the top-level's BWindow, a child of
   the surface view, at the window's client area. A frame is copied
   into a BBitmap and posted to the view, and app_server shows it at
@@ -6570,8 +6591,8 @@ when a window of its top-level moves, and before every present):
   above it. This is what lets a plug-in editor's GL child window draw
   straight into its native window.
 - Otherwise offscreen: win32u hands present() a DC on the window and
-  the frame is drawn into it with GDI (StretchDIBits; OSMesa's BGRA
-  with OSMESA_Y_UP 0 is a top-down 32-bpp DIB). GDI clips it and puts
+  the frame is drawn into it with GDI (StretchDIBits, a top-down
+  32-bpp DIB as wide as a row of Mesa's bitmap). GDI clips it and puts
   it in the top-level's window surface, which reaches the screen at
   its next flush: when a thread of the process waits for messages, or
   50 ms into continuous drawing (FLUSH_PERIOD, dlls/win32u/dibdrv/
@@ -6579,84 +6600,86 @@ when a window of its top-level moves, and before every present):
 A layer keeps three BBitmaps and reuses one the view no longer holds.
 If the looper is three frames behind, the newest frame goes into the
 bitmap handed over last and is handed over again, so the last frame a
-program draws is always the one left on screen. A front-buffer flush
-(GL_FLUSH_PRESENT) presents like a swap.
+program draws is always the one left on screen.
 
-configure: OSMesa is looked for independently of --with-opengl
-(GL/osmesa.h, SONAME_LIBOSMESA), and its absence is an error unless
---without-osmesa is given, so the driver cannot silently build
-without GL. The recipe needs devel:libosmesa (mesa_devel) to build and
-lib:libosmesa (mesa) to run: libOSMesa is dlopen()ed, so haikuporter
-cannot see it.
+configure: the port no longer builds --without-opengl, so configure
+finds libEGL (SONAME_LIBEGL) and win32u loads it; for the RenkuOS
+driver a missing libEGL is an error unless --without-opengl is given,
+so the driver cannot silently build without GL. The OSMesa check and
+--without-osmesa are gone. The recipe needs devel:libEGL (libglvnd) to
+build, and lib:libEGL and mesa_eglvnd (Mesa's EGL driver, libglvnd's
+vendor) to run: both are dlopen()ed, so haikuporter cannot see them.
 
-Verified from the work tree on the RenkuOS build VM (hrev60072+518,
-Mesa 22.0.5), with programs built with mingw (docs/probes/glprobe.c,
-d3dprobe.c in the port repository) whose expectations a native helper
-(screencheck.cpp) checks against the screen itself, three runs each:
-- GL 4.5 compatibility and 4.5 core contexts on llvmpipe;
-- a top-level window's test pattern on screen the right way up and the
-  right colours (a layer), about 1,200 to 1,500 clear-and-swap frames
-  per second at 328x245, and the last frame of such a burst is the one
-  left on screen;
-- a GL child window on screen at its offset in its top-level (a
-  layer), the top-level around it, clipped by the child, drawn with
-  GDI;
-- the child overlapped by a sibling window: drawn with GDI, the
-  sibling stays on top; unclipped again, a layer again;
-- a resized window renders at its new size;
-- wined3d creates a D3D9 device and a D3D11 device (feature level
-  11_0) with a swap chain, and their colours show on screen.
-glprobe 29/29, d3dprobe 8/8.
+Needs Mesa 26.3.1 with the RenkuOS EGL driver fixes (REVISION 3 of
+the graphics ports): without them win32u refuses the display (no
+EGL_KHR_create_context_no_error), every context is the compatibility
+profile, the config has no stencil, and a pbuffer crashes the program.
 
-Not verified: a real plug-in editor (needs vstbridge rebuilt on this
-Wine); anything on bare metal; the mouse over a layer (it goes through
-the same code as the surface view's, untested by hand); sharing
-objects between core and compatibility contexts (hence
-broken_sharing).
+Verified from the work tree on the RenkuOS build VM (nightly 95,
+hrev60072+1180, Mesa 26.3.1 REVISION 3, libglvnd 1.7.0), with the
+port repository's probes, whose screen checks screencheck makes
+against the screen itself, three runs each:
+- a new prefix is created (wineboot -i, 27 s, Wine Mono installed):
+  win32u's EGL setup no longer hangs explorer, as it did on Mesa 22;
+- glprobe 29/29: GL 4.6 compatibility and 4.6 core contexts on
+  llvmpipe, a top-level window's test pattern on screen the right way
+  up and the right colours (a layer), about 1,200 to 1,370
+  clear-and-swap frames per second at 328x245 (OSMesa: 1,200 to
+  1,500), the last frame of a burst left on screen, a GL child window
+  in place (a layer), the child overlapped by a sibling (GDI, the
+  sibling stays on top) and unclipped again, a resize;
+- d3dprobe 8/8: wined3d creates a D3D9 device and a D3D11 device
+  (feature level 11_0) with a swap chain, and their colours show on
+  screen;
+- hostprobe 20/20: a hosted window with a GL child (drawn with GDI).
+
+Not verified: a real plug-in editor; anything on bare metal; the mouse
+over a layer (it goes through the same code as the surface view's,
+untested by hand); multisampled formats (Mesa's EGL driver offers one
+config, with none).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- configure.ac                     |   9 +
- dlls/winerenku.drv/Makefile.in   |   1 +
- dlls/winerenku.drv/be_window.cpp | 161 ++++++-
- dlls/winerenku.drv/opengl.c      | 786 +++++++++++++++++++++++++++++++
+ configure.ac                     |   4 +
+ dlls/winerenku.drv/Makefile.in   |   2 +
+ dlls/winerenku.drv/be_opengl.cpp | 158 ++++++++++
+ dlls/winerenku.drv/be_window.cpp | 161 +++++++++-
+ dlls/winerenku.drv/opengl.c      | 504 +++++++++++++++++++++++++++++++
  dlls/winerenku.drv/renku.h       |   6 +
- dlls/winerenku.drv/renku_be.h    |  17 +
+ dlls/winerenku.drv/renku_be.h    |  35 +++
  dlls/winerenku.drv/renku_main.c  |   2 +
- dlls/winerenku.drv/window.c      |  17 +
- 8 files changed, 992 insertions(+), 7 deletions(-)
+ dlls/winerenku.drv/window.c      |  17 ++
+ 9 files changed, 882 insertions(+), 7 deletions(-)
+ create mode 100644 dlls/winerenku.drv/be_opengl.cpp
  create mode 100644 dlls/winerenku.drv/opengl.c
 
 diff --git a/configure.ac b/configure.ac
-index 83439778..44ccfe4a 100644
+index 83439778..f3601dd9 100644
 --- a/configure.ac
 +++ b/configure.ac
-@@ -49,6 +49,7 @@ AC_ARG_WITH(netapi,    AS_HELP_STRING([--without-netapi],[do not use the Samba N
- AC_ARG_WITH(opencl,    AS_HELP_STRING([--without-opencl],[do not use OpenCL]),
-             [if test "x$withval" = "xno"; then ac_cv_header_OpenCL_opencl_h=no; fi])
- AC_ARG_WITH(opengl,    AS_HELP_STRING([--without-opengl],[do not use OpenGL]))
-+AC_ARG_WITH(osmesa,    AS_HELP_STRING([--without-osmesa],[do not use OSMesa (OpenGL in the RenkuOS driver)]))
- AC_ARG_WITH(oss,       AS_HELP_STRING([--without-oss],[do not use the OSS sound support]))
- AC_ARG_WITH(pcap,      AS_HELP_STRING([--without-pcap],[do not use the Packet Capture library]))
- AC_ARG_WITH(pcsclite,  AS_HELP_STRING([--without-pcsclite],[do not use PCSC lite]))
-@@ -1504,6 +1505,14 @@ case $host_os in
+@@ -1504,6 +1504,10 @@ case $host_os in
      WINE_ERROR_WITH(renku,[test -z "$RENKU_LIBS"],
                      [Be API development files (Application.h) not found, the RenkuOS driver won't be supported.],
                      [enable_winerenku_drv])
-+    dnl OpenGL in the RenkuOS driver is OSMesa's, dlopen()ed. Independent of --with-opengl, which
-+    dnl looks for libEGL: there is no EGL platform Wine can use on RenkuOS.
-+    if test "x$with_renku" != "xno" -a "x$with_osmesa" != "xno"
-+    then
-+        AC_CHECK_HEADER([GL/osmesa.h],[WINE_CHECK_SONAME(OSMesa,OSMesaGetProcAddress)])
-+    fi
-+    WINE_ERROR_WITH(osmesa,[test "x$with_renku" != "xno" -a -z "$ac_cv_lib_soname_OSMesa"],
-+                    [OSMesa development files (GL/osmesa.h, libOSMesa) not found, the RenkuOS driver won't support OpenGL.])
++    dnl OpenGL in the RenkuOS driver goes through win32u's EGL code, which loads libEGL
++    dnl (SONAME_LIBEGL, found above). Without it the driver has no OpenGL and no Direct3D.
++    WINE_ERROR_WITH(opengl,[test "x$with_renku" != "xno" -a -z "$ac_cv_lib_soname_EGL"],
++                    [EGL ${notice_platform}development files not found, the RenkuOS driver won't support OpenGL.])
      ;;
    *)
      enable_winerenku_drv=${enable_winerenku_drv:-no}
 diff --git a/dlls/winerenku.drv/Makefile.in b/dlls/winerenku.drv/Makefile.in
-index 7991a4cf..9177554c 100644
+index 7991a4cf..212df103 100644
 --- a/dlls/winerenku.drv/Makefile.in
 +++ b/dlls/winerenku.drv/Makefile.in
-@@ -15,6 +15,7 @@ SOURCES = \
+@@ -9,12 +9,14 @@ SOURCES = \
+ 	be_clipboard.cpp \
+ 	be_event.cpp \
+ 	be_keymap.cpp \
++	be_opengl.cpp \
+ 	be_window.cpp \
+ 	clipboard.c \
+ 	display.c \
  	dllmain.c \
  	event.c \
  	keyboard.c \
@@ -6664,6 +6687,170 @@ index 7991a4cf..9177554c 100644
  	renku_main.c \
  	surface.c \
  	window.c
+diff --git a/dlls/winerenku.drv/be_opengl.cpp b/dlls/winerenku.drv/be_opengl.cpp
+new file mode 100644
+index 00000000..55b8cbbd
+--- /dev/null
++++ b/dlls/winerenku.drv/be_opengl.cpp
+@@ -0,0 +1,158 @@
++/*
++ * RenkuOS driver: the native window of an OpenGL surface
++ *
++ * Copyright 2026 rations
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#if 0
++#pragma makedep unix
++#endif
++
++#include "be_private.h"
++
++#include <Bitmap.h>
++
++/* Mesa's EGL driver for RenkuOS (src/egl/drivers/haiku/egl_haiku.cpp) takes a BitmapHook as
++ * the native window of eglCreateWindowSurface. It asks the hook how big the surface is
++ * (GetSize), and every swap hands it the BBitmap that llvmpipe has just rendered into
++ * (SetBitmap, from hgl_winsys_displaytarget_display). This is Mesa's declaration, from
++ * src/gallium/winsys/sw/hgl/hgl_sw_winsys.h, which libglvnd's BGLView implements too
++ * (src/HGL/BitmapHook.h there). Neither installs a header for it, so it is repeated here,
++ * with the same virtual functions in the same order. */
++class BitmapHook
++{
++public:
++    virtual ~BitmapHook() {};
++    virtual void GetSize(uint32_t &width, uint32_t &height) = 0;
++    virtual BBitmap *SetBitmap(BBitmap *bmp) = 0;
++};
++
++namespace {
++
++enum
++{
++    GL_WINDOW_ATTACHED  = 1,  /* Mesa's first SetBitmap(NULL), at creation, has come */
++    GL_WINDOW_MESA_DONE = 2,  /* its second, when the surface is really destroyed, has come */
++    GL_WINDOW_RELEASED  = 4,  /* the driver has let go */
++};
++
++int64 pack_size(int width, int height)
++{
++    return ((int64)(uint32)width << 32) | (uint32)height;
++}
++
++}  /* namespace */
++
++/* Mesa reads the size after every swap and when the surface is made current (update_size),
++ * and draws the frames after that at the size it read. A frame's bitmap does not say that
++ * size: llvmpipe pads it (a 200x100 surface had a 256x128 bitmap). So each frame's size is
++ * the size Mesa read last before it was handed over.
++ *
++ * Mesa calls SetBitmap(NULL) once when it creates the surface, and once when it destroys it.
++ * For a surface still current on some thread, that is only once it stops being current, after
++ * eglDestroySurface has returned (docs/probes/eglhookprobe.cpp in the port repository). So the
++ * window lives until both that call and be_gl_window_release have come, whichever is last. */
++struct be_gl_window : public BitmapHook
++{
++    be_gl_window(int width, int height)
++        : requested(pack_size(width, height)), read(requested), state(0), frame(NULL), frame_size(0)
++    {
++    }
++
++    void GetSize(uint32_t &width, uint32_t &height) override
++    {
++        int64 size = atomic_get64(&requested);
++
++        atomic_set64(&read, size);
++        width = (uint32)(size >> 32);
++        height = (uint32)size;
++    }
++
++    BBitmap *SetBitmap(BBitmap *bitmap) override
++    {
++        if (bitmap)
++        {
++            frame = bitmap;
++            frame_size = atomic_get64(&read);
++        }
++        else if (!(atomic_get(&state) & GL_WINDOW_ATTACHED))
++            atomic_or(&state, GL_WINDOW_ATTACHED);
++        else if (atomic_or(&state, GL_WINDOW_MESA_DONE) & GL_WINDOW_RELEASED)
++            delete this;
++        /* The bitmaps stay Mesa's: hgl_winsys_displaytarget_destroy deletes them. */
++        return NULL;
++    }
++
++    int64 requested;   /* the size the driver wants, width << 32 | height */
++    int64 read;        /* the size Mesa read last */
++    int32 state;       /* GL_WINDOW_* */
++    BBitmap *frame;    /* handed over by the last swap, not yet taken; only on the swapping thread */
++    int64 frame_size;
++};
++
++extern "C" struct be_gl_window *be_gl_window_create(int width, int height)
++{
++    /* Mesa makes a BBitmap for every frame buffer (hgl_winsys_displaytarget_create), and a
++     * BBitmap registers with app_server through the BApplication: without one, the BBitmap
++     * constructor stops the program ("You need to have a valid app_server connection first!").
++     * A window that was never shown, such as the one wined3d makes its first context on,
++     * has not started it. */
++    if (be_app_start()) return NULL;
++    return new be_gl_window(width, height);
++}
++
++extern "C" void *be_gl_window_native(struct be_gl_window *window)
++{
++    return static_cast<BitmapHook *>(window);
++}
++
++extern "C" void be_gl_window_set_size(struct be_gl_window *window, int width, int height)
++{
++    atomic_set64(&window->requested, pack_size(width, height));
++}
++
++extern "C" int be_gl_window_frame(struct be_gl_window *window, const void **bits, int *stride,
++                                  int *width, int *height)
++{
++    BBitmap *frame = window->frame;
++
++    if (!frame) return 0;
++    window->frame = NULL;
++    *bits = frame->Bits();
++    *stride = frame->BytesPerRow();
++    *width = (int)(window->frame_size >> 32);
++    *height = (int)(uint32)window->frame_size;
++    /* Never more than the bitmap holds, should the two ever disagree. */
++    if (*width > frame->Bounds().IntegerWidth() + 1) *width = frame->Bounds().IntegerWidth() + 1;
++    if (*height > frame->Bounds().IntegerHeight() + 1) *height = frame->Bounds().IntegerHeight() + 1;
++    return *width > 0 && *height > 0;
++}
++
++extern "C" void be_gl_window_release(struct be_gl_window *window)
++{
++    int32 state;
++
++    if (!window) return;
++    /* Never attached: eglCreateWindowSurface failed before Mesa kept it. */
++    if (!(atomic_get(&window->state) & GL_WINDOW_ATTACHED))
++    {
++        delete window;
++        return;
++    }
++    state = atomic_or(&window->state, GL_WINDOW_RELEASED);
++    if (state & GL_WINDOW_MESA_DONE) delete window;
++}
 diff --git a/dlls/winerenku.drv/be_window.cpp b/dlls/winerenku.drv/be_window.cpp
 index b26d307c..adc01a7e 100644
 --- a/dlls/winerenku.drv/be_window.cpp
@@ -6908,12 +7095,12 @@ index b26d307c..adc01a7e 100644
 +}
 diff --git a/dlls/winerenku.drv/opengl.c b/dlls/winerenku.drv/opengl.c
 new file mode 100644
-index 00000000..d7e5f28c
+index 00000000..53367b59
 --- /dev/null
 +++ b/dlls/winerenku.drv/opengl.c
-@@ -0,0 +1,786 @@
+@@ -0,0 +1,504 @@
 +/*
-+ * RenkuOS driver: OpenGL through OSMesa (software, llvmpipe)
++ * RenkuOS driver: OpenGL through EGL (Mesa, software rendering on llvmpipe)
 + *
 + * Copyright 2020 Alexandros Frantzis for Collabora Ltd. (winewayland.drv's opengl.c, whose
 + *                structure this follows)
@@ -6934,19 +7121,16 @@ index 00000000..d7e5f28c
 + * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
 + */
 +
-+/* Mesa on RenkuOS has no DRI swrast module and no EGL platform Wine can use: eglInitialize
-+ * fails (docs/probes/eglprobe.c in the port repository). It does ship OSMesa, which gives a
-+ * windowless desktop GL 4.5 compatibility context on llvmpipe (docs/probes/osprobe.c). So GL
-+ * renders into a plain memory buffer, and a swap shows that buffer in the window.
++/* win32u's EGL code does almost everything: pixel formats from the EGL configs, contexts,
++ * pbuffers (dlls/win32u/opengl.c, egldrv_*). The driver adds the display and the window
++ * surfaces. Mesa's EGL driver for RenkuOS makes window surfaces only on its native platform,
++ * the default display; the surfaceless one, win32u's default, refuses them. Its native window
++ * is a BitmapHook (be_opengl.cpp), to which every swap hands the BBitmap llvmpipe rendered
++ * into, and which tells Mesa the window's size.
 + *
 + * Presenting: a window with GL is shown through a view of its own in its top-level's BWindow
 + * when nothing clips it, otherwise drawn into its window with GDI; see renku_client_surface
-+ * below. Either way a plug-in editor's GL child window shows in place, in its native window.
-+ *
-+ * The backend plugs into win32u only through struct opengl_driver_funcs. It sets no
-+ * p_init_egl_platform, so win32u runs no EGL initialization (init_egl_platforms,
-+ * dlls/win32u/opengl.c). The port configures --without-opengl, so win32u does not load
-+ * libEGL either. */
++ * below. Either way a plug-in editor's GL child window shows in place, in its native window. */
 +
 +#if 0
 +#pragma makedep unix
@@ -6954,7 +7138,6 @@ index 00000000..d7e5f28c
 +
 +#include "config.h"
 +
-+#include <dlfcn.h>
 +#include <stdlib.h>
 +#include <string.h>
 +
@@ -6992,6 +7175,7 @@ index 00000000..d7e5f28c
 +    SIZE                  bitmap_sizes[LAYER_BITMAPS];
 +    int                   last;     /* index of the bitmap handed over last, -1 for none */
 +    const void           *bits;     /* top row first, B, G, R, A per pixel */
++    int                   stride;   /* bytes a row of bits */
 +    int                   width, height;
 +};
 +
@@ -7148,7 +7332,7 @@ index 00000000..d7e5f28c
 +        return;
 +    }
 +    dst = be_bitmap_bits(bitmap, &stride);
-+    for (y = 0; y < surface->height; y++, src += surface->width * 4, dst += stride)
++    for (y = 0; y < surface->height; y++, src += surface->stride, dst += stride)
 +        memcpy(dst, src, surface->width * 4);
 +    be_layer_set_bitmap(surface->layer, bitmap);
 +    surface->last = slot;
@@ -7172,14 +7356,16 @@ index 00000000..d7e5f28c
 +        return;
 +    }
 +
++    /* The DIB is as wide as a row of bits (the frame is in its left part) and as high as the
++     * frame, so a source rectangle at 0, 0 is the frame whichever way GDI counts rows. */
 +    memset(&info, 0, sizeof(info));
 +    info.bmiHeader.biSize        = sizeof(info.bmiHeader);
-+    info.bmiHeader.biWidth       = surface->width;
++    info.bmiHeader.biWidth       = surface->stride / 4;
 +    info.bmiHeader.biHeight      = -surface->height; /* top-down */
 +    info.bmiHeader.biPlanes      = 1;
 +    info.bmiHeader.biBitCount    = 32;
 +    info.bmiHeader.biCompression = BI_RGB;
-+    info.bmiHeader.biSizeImage   = surface->width * 4 * surface->height;
++    info.bmiHeader.biSizeImage   = surface->stride * surface->height;
 +
 +    TRACE("%s %dx%d to %dx%d\n", debugstr_client_surface(client), surface->width, surface->height,
 +          width, height);
@@ -7212,361 +7398,121 @@ index 00000000..d7e5f28c
 +    return &surface->client;
 +}
 +
-+#ifdef SONAME_LIBOSMESA
++#ifdef SONAME_LIBEGL
 +
-+/* OSMesa's constants and context type, from GL/osmesa.h (Mesa 22.0.5, as installed on RenkuOS
-+ * by mesa_devel). The header itself is not included: it includes the system GL/gl.h, which
-+ * clashes with wine/wgl.h (both define the GL types and enums). libOSMesa is dlopen()ed, so
-+ * only these few values are needed. */
-+typedef struct osmesa_context *OSMesaContext;
-+#define OSMESA_BGRA                   0x1
-+#define OSMESA_Y_UP                   0x11
-+#define OSMESA_FORMAT                 0x22
-+#define OSMESA_DEPTH_BITS             0x30
-+#define OSMESA_STENCIL_BITS           0x31
-+#define OSMESA_ACCUM_BITS             0x32
-+#define OSMESA_PROFILE                0x33
-+#define OSMESA_CORE_PROFILE           0x34
-+#define OSMESA_COMPAT_PROFILE         0x35
-+#define OSMESA_CONTEXT_MAJOR_VERSION  0x36
-+#define OSMESA_CONTEXT_MINOR_VERSION  0x37
-+
-+/* Largest pbuffer side advertised and accepted (also the cap for "largest"). */
-+#define OSMESA_MAX_PBUFFER_SIZE 4096
-+
++static const struct egl_platform *egl;
 +static const struct opengl_funcs *funcs;
-+static const struct opengl_drawable_funcs osmesa_surface_funcs;
-+static const struct opengl_drawable_funcs osmesa_pbuffer_funcs;
++static const struct opengl_drawable_funcs renku_drawable_funcs;
 +
-+static void *osmesa_handle;
-+static OSMesaContext (*p_OSMesaCreateContextAttribs)(const int *, OSMesaContext);
-+static OSMesaContext (*p_OSMesaCreateContextExt)(GLenum, GLint, GLint, GLint, OSMesaContext);
-+static void (*p_OSMesaDestroyContext)(OSMesaContext);
-+static GLboolean (*p_OSMesaMakeCurrent)(OSMesaContext, void *, GLenum, GLsizei, GLsizei);
-+static OSMesaContext (*p_OSMesaGetCurrentContext)(void);
-+static GLboolean (*p_OSMesaGetColorBuffer)(OSMesaContext, GLint *, GLint *, GLint *, void **);
-+static void (*p_OSMesaPixelStore)(GLint, GLint);
-+static void *(*p_OSMesaGetProcAddress)(const char *);
-+
-+struct osmesa_drawable
++struct renku_gl_drawable
 +{
 +    struct opengl_drawable base;
-+    int    width, height;
-+    void  *buffer;                  /* width * height * 4, the OSMesa render target */
++    struct be_gl_window   *window;  /* the EGL surface's native window */
 +};
 +
-+static struct osmesa_drawable *impl_from_opengl_drawable(struct opengl_drawable *base)
++static struct renku_gl_drawable *impl_from_opengl_drawable(struct opengl_drawable *base)
 +{
-+    return CONTAINING_RECORD(base, struct osmesa_drawable, base);
++    return CONTAINING_RECORD(base, struct renku_gl_drawable, base);
 +}
 +
 +/**********************************************************************
 + *          drawables
 + */
-+
-+/* If the context current on this thread renders into old_buffer, point it at gl's new
-+ * buffer, so llvmpipe never keeps writing into freed memory (a resize while current). */
-+static BOOL osmesa_rebind_if_current(void *old_buffer, struct osmesa_drawable *gl)
++static SIZE drawable_size(struct opengl_drawable *base)
 +{
-+    OSMesaContext ctx = p_OSMesaGetCurrentContext();
-+    GLint width, height, format;
-+    void *bound = NULL;
++    SIZE size = base->client && base->client->raw ? base->monitor_size : base->virtual_size;
 +
-+    if (!ctx || !p_OSMesaGetColorBuffer(ctx, &width, &height, &format, &bound)) return TRUE;
-+    if (bound != old_buffer) return TRUE;
-+
-+    if (!p_OSMesaMakeCurrent(ctx, gl->buffer, GL_UNSIGNED_BYTE, gl->width, gl->height))
-+    {
-+        ERR("OSMesaMakeCurrent failed after a resize\n");
-+        return FALSE;
-+    }
-+    p_OSMesaPixelStore(OSMESA_Y_UP, 0);
-+    return TRUE;
++    size.cx = max(size.cx, 1);
++    size.cy = max(size.cy, 1);
++    return size;
 +}
 +
-+static BOOL osmesa_drawable_resize(struct osmesa_drawable *gl, SIZE size)
++static void renku_drawable_destroy(struct opengl_drawable *base)
 +{
-+    int width = max(size.cx, 1), height = max(size.cy, 1);
-+    void *old_buffer = gl->buffer, *buffer;
-+
-+    if (gl->buffer && width == gl->width && height == gl->height) return TRUE;
-+
-+    /* A new buffer, not a realloc() in place: a bound context still points at the old one
-+     * until it is rebound below. */
-+    if (!(buffer = calloc(1, (size_t)width * height * 4))) return FALSE;
-+    gl->buffer = buffer;
-+    gl->width = width;
-+    gl->height = height;
-+
-+    if (old_buffer)
-+    {
-+        osmesa_rebind_if_current(old_buffer, gl);
-+        free(old_buffer);
-+    }
-+    return TRUE;
-+}
-+
-+static SIZE osmesa_drawable_size(struct osmesa_drawable *gl)
-+{
-+    if (gl->base.client && gl->base.client->raw) return gl->base.monitor_size;
-+    return gl->base.virtual_size;
-+}
-+
-+/* An OSMesa framebuffer has a single colour buffer, front left (osmesa_init_st_visual in
-+ * Mesa), so a double-buffered format renders into it and a swap presents it. */
-+static void osmesa_drawable_map_buffers(struct osmesa_drawable *gl)
-+{
-+    opengl_drawable_map_buffer(&gl->base, GL_BACK_LEFT, GL_FRONT_LEFT);
-+    opengl_drawable_map_buffer(&gl->base, GL_BACK, GL_FRONT);
-+    opengl_drawable_map_buffer(&gl->base, GL_FRONT_AND_BACK, GL_FRONT);
-+}
-+
-+static void osmesa_drawable_destroy(struct opengl_drawable *base)
-+{
-+    struct osmesa_drawable *gl = impl_from_opengl_drawable(base);
++    struct renku_gl_drawable *gl = impl_from_opengl_drawable(base);
 +
 +    TRACE("drawable %s\n", debugstr_opengl_drawable(base));
-+    free(gl->buffer);
++    /* win32u destroys the EGL surface after this. The window outlives it as long as Mesa needs
++     * it (be_gl_window_release). */
++    be_gl_window_release(gl->window);
 +}
 +
-+static void osmesa_present(struct osmesa_drawable *gl)
++static void renku_drawable_flush(struct opengl_drawable *base, UINT flags)
 +{
-+    struct renku_client_surface *surface = impl_from_client_surface(gl->base.client);
-+
-+    surface->bits = gl->buffer;
-+    surface->width = gl->width;
-+    surface->height = gl->height;
-+    client_surface_present(&surface->client);
-+    surface->bits = NULL;
-+}
-+
-+static void osmesa_surface_flush(struct opengl_drawable *base, UINT flags)
-+{
-+    struct osmesa_drawable *gl = impl_from_opengl_drawable(base);
++    struct renku_gl_drawable *gl = impl_from_opengl_drawable(base);
 +
 +    TRACE("drawable %s, flags %#x\n", debugstr_opengl_drawable(base), flags);
 +
-+    /* win32u has already put the new size in base. */
-+    if (flags & GL_FLUSH_UPDATED) osmesa_drawable_resize(gl, osmesa_drawable_size(gl));
-+
-+    /* Front-buffer drawing flushed (opengl32 sets it only then, flush_context in
-+     * dlls/opengl32/unix_wgl.c). */
-+    if (flags & GL_FLUSH_PRESENT)
++    /* win32u has put the new size in base. Mesa reads a window's size only when the surface is
++     * made current and after a swap. opengl32 flushes before the calls that depend on the size
++     * (glViewport, glClear, glReadPixels, glDrawPixels: flush_context in
++     * dlls/opengl32/unix_wgl.c), so a surface current here is made current again: the frame
++     * about to be drawn then has the new size, not only the one after the next swap. */
++    if (flags & GL_FLUSH_UPDATED)
 +    {
-+        if (!(flags & GL_FLUSH_FINISHED)) funcs->p_glFinish();
-+        osmesa_present(gl);
++        SIZE size = drawable_size(base);
++        EGLContext context = funcs->p_eglGetCurrentContext();
++        EGLSurface draw = funcs->p_eglGetCurrentSurface(EGL_DRAW);
++        EGLSurface read = funcs->p_eglGetCurrentSurface(EGL_READ);
++
++        be_gl_window_set_size(gl->window, size.cx, size.cy);
++        if (context && (draw == base->surface || read == base->surface))
++        {
++            funcs->p_eglMakeCurrent(egl->display, EGL_NO_SURFACE, EGL_NO_SURFACE, context);
++            if (!funcs->p_eglMakeCurrent(egl->display, draw, read, context))
++                WARN("eglMakeCurrent after a resize failed, error %#x\n", funcs->p_eglGetError());
++        }
 +    }
++    /* GL_FLUSH_INTERVAL: Mesa's EGL driver for RenkuOS has no swap interval to set. */
 +}
 +
-+static BOOL osmesa_surface_swap(struct opengl_drawable *base)
++static BOOL renku_drawable_swap(struct opengl_drawable *base)
 +{
-+    struct osmesa_drawable *gl = impl_from_opengl_drawable(base);
++    struct renku_gl_drawable *gl = impl_from_opengl_drawable(base);
++    struct renku_client_surface *surface = impl_from_client_surface(base->client);
 +
 +    TRACE("drawable %s\n", debugstr_opengl_drawable(base));
 +
-+    /* llvmpipe must have finished writing the buffer before it is copied. */
-+    funcs->p_glFinish();
-+    osmesa_present(gl);
++    /* The swap hands the frame to the window, after llvmpipe has finished it. */
++    if (!funcs->p_eglSwapBuffers(egl->display, base->surface))
++    {
++        WARN("eglSwapBuffers failed, error %#x\n", funcs->p_eglGetError());
++        return FALSE;
++    }
++    if (be_gl_window_frame(gl->window, &surface->bits, &surface->stride, &surface->width, &surface->height))
++    {
++        client_surface_present(&surface->client);
++        surface->bits = NULL;
++    }
 +    return TRUE;
 +}
 +
-+static const struct opengl_drawable_funcs osmesa_surface_funcs =
++static const struct opengl_drawable_funcs renku_drawable_funcs =
 +{
-+    .size = sizeof(struct osmesa_drawable),
-+    .destroy = osmesa_drawable_destroy,
-+    .flush = osmesa_surface_flush,
-+    .swap = osmesa_surface_swap,
-+};
-+
-+static const struct opengl_drawable_funcs osmesa_pbuffer_funcs =
-+{
-+    .size = sizeof(struct osmesa_drawable),
-+    .destroy = osmesa_drawable_destroy,
++    .size = sizeof(struct renku_gl_drawable),
++    .destroy = renku_drawable_destroy,
++    .flush = renku_drawable_flush,
++    .swap = renku_drawable_swap,
 +};
 +
 +/**********************************************************************
 + *          driver functions
 + */
-+static void *osmesa_get_proc_address(const char *name)
++static void renku_init_egl_platform(struct egl_platform *platform)
 +{
-+    void *proc = p_OSMesaGetProcAddress(name);
-+    if (!proc) proc = dlsym(osmesa_handle, name);
-+    return proc;
++    /* Type 0: win32u opens eglGetDisplay(EGL_DEFAULT_DISPLAY), the native platform, the only
++     * one on which Mesa makes window surfaces (eglCreateWindowSurface refuses them on the
++     * surfaceless and device platforms, src/egl/main/eglapi.c). */
++    platform->type = 0;
++    platform->native_display = 0;
++    egl = platform;
 +}
 +
-+/* 32-bit BGRA, the layout of OSMESA_BGRA and of a 32-bpp BI_RGB DIB. */
-+static const struct
++static BOOL renku_opengl_surface_create(struct client_surface *client, int format, struct opengl_drawable **drawable)
 +{
-+    BYTE alpha_bits;
-+    BYTE depth_bits;
-+} osmesa_pixel_formats[] =
-+{
-+    { 8, 24 },
-+    { 8, 16 },
-+    { 0, 24 },
-+};
-+
-+static UINT osmesa_init_pixel_formats(UINT *onscreen_count)
-+{
-+    *onscreen_count = ARRAY_SIZE(osmesa_pixel_formats);
-+    return ARRAY_SIZE(osmesa_pixel_formats);
-+}
-+
-+static BOOL osmesa_describe_pixel_format(int format, struct wgl_pixel_format *descr)
-+{
-+    if (format <= 0 || format > ARRAY_SIZE(osmesa_pixel_formats)) return FALSE;
-+
-+    memset(descr, 0, sizeof(*descr));
-+    descr->pfd.nSize        = sizeof(descr->pfd);
-+    descr->pfd.nVersion     = 1;
-+    descr->pfd.dwFlags      = PFD_SUPPORT_OPENGL | PFD_DRAW_TO_WINDOW | PFD_DOUBLEBUFFER |
-+                              PFD_GENERIC_FORMAT;
-+    descr->pfd.iPixelType   = PFD_TYPE_RGBA;
-+    descr->pfd.cColorBits   = 32;
-+    descr->pfd.cRedBits     = 8;
-+    descr->pfd.cRedShift    = 16;
-+    descr->pfd.cGreenBits   = 8;
-+    descr->pfd.cGreenShift  = 8;
-+    descr->pfd.cBlueBits    = 8;
-+    descr->pfd.cBlueShift   = 0;
-+    descr->pfd.cAlphaBits   = osmesa_pixel_formats[format - 1].alpha_bits;
-+    descr->pfd.cAlphaShift  = osmesa_pixel_formats[format - 1].alpha_bits ? 24 : 0;
-+    descr->pfd.cDepthBits   = osmesa_pixel_formats[format - 1].depth_bits;
-+    descr->pfd.cStencilBits = 8;
-+    descr->pfd.iLayerType   = PFD_MAIN_PLANE;
-+
-+    /* The WGL pixel type, not the PFD one. PFD_TYPE_RGBA is 0, and opengl32 reads a zero
-+     * pixel_type on the first format as "the driver gives no ARB attributes": it then calls
-+     * a driver entry point that is never set, a null call. */
-+    descr->pixel_type         = WGL_TYPE_RGBA_ARB;
-+    descr->draw_to_pbuffer    = 1;
-+    descr->max_pbuffer_width  = OSMESA_MAX_PBUFFER_SIZE;
-+    descr->max_pbuffer_height = OSMESA_MAX_PBUFFER_SIZE;
-+    descr->max_pbuffer_pixels = OSMESA_MAX_PBUFFER_SIZE * OSMESA_MAX_PBUFFER_SIZE;
-+    return TRUE;
-+}
-+
-+static void osmesa_init_extensions(struct opengl_funcs *funcs, BOOLEAN extensions[GL_EXTENSION_COUNT])
-+{
-+    /* No driver-specific WGL extensions; win32u adds its own. */
-+}
-+
-+static struct opengl_context *osmesa_context_create(const struct opengl_context_attrs *attrs,
-+                                                    struct opengl_context *share)
-+{
-+    OSMesaContext host_share = share ? share->host_context : NULL;
-+    int os_attribs[16], *attr = os_attribs;
-+    int profile = OSMESA_COMPAT_PROFILE;
-+    struct opengl_context *context;
-+    OSMesaContext ctx;
-+
-+    TRACE("attrs %s, share %p\n", debugstr_opengl_context_attrs(attrs), share);
-+
-+    if (attrs->profile & WGL_CONTEXT_ES2_PROFILE_BIT_EXT)
-+    {
-+        WARN("OpenGL ES contexts are not supported\n");
-+        return NULL;
-+    }
-+    if (attrs->profile & WGL_CONTEXT_CORE_PROFILE_BIT_ARB) profile = OSMESA_CORE_PROFILE;
-+    /* attrs->flags (debug, forward-compatible) and no_error have no OSMesa attribute, and
-+     * OSMesaCreateContextAttribs rejects attributes it does not know. */
-+
-+    *attr++ = OSMESA_FORMAT;        *attr++ = OSMESA_BGRA;
-+    *attr++ = OSMESA_DEPTH_BITS;    *attr++ = 24;
-+    *attr++ = OSMESA_STENCIL_BITS;  *attr++ = 8;
-+    *attr++ = OSMESA_ACCUM_BITS;    *attr++ = 0;
-+    *attr++ = OSMESA_PROFILE;       *attr++ = profile;
-+    if (attrs->major != -1)
-+    {
-+        *attr++ = OSMESA_CONTEXT_MAJOR_VERSION; *attr++ = attrs->major;
-+        *attr++ = OSMESA_CONTEXT_MINOR_VERSION; *attr++ = attrs->minor != -1 ? attrs->minor : 0;
-+    }
-+    else if (profile == OSMESA_CORE_PROFILE)
-+    {
-+        /* OSMesa defaults to version 1.0, which no core profile has. 3.2 is the lowest core
-+         * version, and Mesa still returns the highest it supports. */
-+        *attr++ = OSMESA_CONTEXT_MAJOR_VERSION; *attr++ = 3;
-+        *attr++ = OSMESA_CONTEXT_MINOR_VERSION; *attr++ = 2;
-+    }
-+    *attr = 0;
-+
-+    ctx = p_OSMesaCreateContextAttribs(os_attribs, host_share);
-+    if (!ctx && profile == OSMESA_COMPAT_PROFILE && attrs->major == -1)
-+        ctx = p_OSMesaCreateContextExt(OSMESA_BGRA, 24, 8, 0, host_share);
-+    if (!ctx)
-+    {
-+        WARN("OSMesa context creation failed for attrs %s\n", debugstr_opengl_context_attrs(attrs));
-+        return NULL;
-+    }
-+
-+    if (!(context = calloc(1, sizeof(*context))))
-+    {
-+        p_OSMesaDestroyContext(ctx);
-+        return NULL;
-+    }
-+    context->host_context = ctx;
-+    TRACE("-> %p/%p\n", context, ctx);
-+    return context;
-+}
-+
-+static BOOL osmesa_context_destroy(struct opengl_context *context)
-+{
-+    TRACE("context %p\n", context);
-+
-+    if (context->host_context) p_OSMesaDestroyContext(context->host_context);
-+    free(context);
-+    return TRUE;
-+}
-+
-+static BOOL osmesa_context_activate(struct opengl_context *context, struct opengl_drawable *draw_base,
-+                                    struct opengl_drawable *read_base)
-+{
-+    struct osmesa_drawable *draw;
-+
-+    TRACE("context %p, draw %s, read %s\n", context, debugstr_opengl_drawable(draw_base),
-+          debugstr_opengl_drawable(read_base));
-+
-+    if (!context || !context->host_context || !draw_base) return FALSE;
-+    /* An OSMesa context renders into exactly one buffer, so reads come from the draw one. */
-+    if (read_base && read_base != draw_base) FIXME("separate read drawable not supported\n");
-+
-+    draw = impl_from_opengl_drawable(draw_base);
-+    if (!draw->buffer && !osmesa_drawable_resize(draw, osmesa_drawable_size(draw))) return FALSE;
-+
-+    if (!p_OSMesaMakeCurrent(context->host_context, draw->buffer, GL_UNSIGNED_BYTE,
-+                             draw->width, draw->height))
-+    {
-+        ERR("OSMesaMakeCurrent failed\n");
-+        return FALSE;
-+    }
-+    /* Top row first, like the DIB present() draws from: no vertical flip. */
-+    p_OSMesaPixelStore(OSMESA_Y_UP, 0);
-+    return TRUE;
-+}
-+
-+static BOOL osmesa_cleanup_thread(void)
-+{
-+    /* OSMesaMakeCurrent(NULL, NULL, ...) unbinds (Mesa 22.0.5, osmesa.c). */
-+    return p_OSMesaMakeCurrent(NULL, NULL, 0, 0, 0);
-+}
-+
-+static struct osmesa_drawable *osmesa_offscreen_create(int format, SIZE size)
-+{
-+    struct osmesa_drawable *gl;
-+
-+    if (!(gl = opengl_drawable_create(&osmesa_pbuffer_funcs, format, NULL, &size))) return NULL;
-+    osmesa_drawable_map_buffers(gl);
-+    if (!osmesa_drawable_resize(gl, size))
-+    {
-+        opengl_drawable_release(&gl->base);
-+        return NULL;
-+    }
-+    return gl;
-+}
-+
-+static BOOL osmesa_surface_create(struct client_surface *client, int format, struct opengl_drawable **drawable)
-+{
-+    struct osmesa_drawable *gl;
++    struct renku_gl_drawable *gl;
++    EGLConfig config;
++    SIZE size;
 +
 +    TRACE("client %s, format %d\n", debugstr_client_surface(client), format);
 +
@@ -7576,101 +7522,47 @@ index 00000000..d7e5f28c
 +        ERR("unexpected client surface %s\n", debugstr_client_surface(client));
 +        return FALSE;
 +    }
-+    if (!(gl = opengl_drawable_create(&osmesa_surface_funcs, format, client, NULL))) return FALSE;
-+    osmesa_drawable_map_buffers(gl);
-+    if (!osmesa_drawable_resize(gl, osmesa_drawable_size(gl)))
++    if (!egl->config_count) return FALSE;
++    config = egl->configs[(format - 1) % egl->config_count];
++
++    if (!(gl = opengl_drawable_create(&renku_drawable_funcs, format, client, NULL))) return FALSE;
++
++    /* Mesa's surfaces are all double-buffered, so front-buffer drawing goes to the back buffer
++     * and a front-buffer flush becomes a swap (GL_FLUSH_FORCE_SWAP, dlls/opengl32/unix_wgl.c),
++     * as in winewayland.drv. */
++    opengl_drawable_map_buffer(&gl->base, GL_FRONT_LEFT, GL_BACK_LEFT);
++    opengl_drawable_map_buffer(&gl->base, GL_FRONT, GL_BACK);
++    opengl_drawable_map_buffer(&gl->base, GL_FRONT_AND_BACK, GL_BACK);
++
++    size = drawable_size(&gl->base);
++    if (!(gl->window = be_gl_window_create(size.cx, size.cy))) goto failed;
++    if (!(gl->base.surface = funcs->p_eglCreateWindowSurface(egl->display, config,
++                                                             be_gl_window_native(gl->window), NULL)))
 +    {
-+        opengl_drawable_release(&gl->base);
-+        return FALSE;
++        WARN("eglCreateWindowSurface failed, error %#x\n", funcs->p_eglGetError());
++        goto failed;
 +    }
 +
-+    TRACE("created drawable %s\n", debugstr_opengl_drawable(&gl->base));
++    TRACE("created drawable %s, EGL surface %p\n", debugstr_opengl_drawable(&gl->base), gl->base.surface);
 +    *drawable = &gl->base;
-+    return TRUE;
-+}
-+
-+static BOOL osmesa_pbuffer_create(HDC hdc, int format, SIZE size, BOOL largest, GLenum texture_format,
-+                                  GLenum texture_target, GLint max_level, struct opengl_drawable **drawable)
-+{
-+    struct osmesa_drawable *gl;
-+
-+    TRACE("hdc %p, format %d, size %dx%d, largest %u\n", hdc, format, (int)size.cx, (int)size.cy, largest);
-+
-+    if (largest)
-+    {
-+        size.cx = min(size.cx, OSMESA_MAX_PBUFFER_SIZE);
-+        size.cy = min(size.cy, OSMESA_MAX_PBUFFER_SIZE);
-+    }
-+    else if (size.cx > OSMESA_MAX_PBUFFER_SIZE || size.cy > OSMESA_MAX_PBUFFER_SIZE)
-+        return FALSE;
-+
-+    if (!(gl = osmesa_offscreen_create(format, size))) return FALSE;
-+    *drawable = &gl->base;
-+    return TRUE;
-+}
-+
-+/* win32u makes its internal root and thread contexts current on this when there is no
-+ * drawable. OSMesa cannot bind a context without a buffer, so it is 1x1. */
-+static BOOL osmesa_null_surface_create(int format, struct opengl_drawable **drawable)
-+{
-+    static const SIZE size = {1, 1};
-+    struct osmesa_drawable *gl;
-+
-+    if (!(gl = osmesa_offscreen_create(format, size))) return FALSE;
-+    *drawable = &gl->base;
-+    return TRUE;
-+}
-+
-+static const struct opengl_driver_funcs osmesa_driver_funcs =
-+{
-+    .p_get_proc_address      = osmesa_get_proc_address,
-+    .p_init_pixel_formats    = osmesa_init_pixel_formats,
-+    .p_describe_pixel_format = osmesa_describe_pixel_format,
-+    .p_init_extensions       = osmesa_init_extensions,
-+    .p_surface_create        = osmesa_surface_create,
-+    .p_context_create        = osmesa_context_create,
-+    .p_context_destroy       = osmesa_context_destroy,
-+    .p_context_activate      = osmesa_context_activate,
-+    .p_pbuffer_create        = osmesa_pbuffer_create,
-+    .p_null_surface_create   = osmesa_null_surface_create,
-+    .p_cleanup_thread        = osmesa_cleanup_thread,
-+    /* Not verified that Mesa 22 shares objects between core and compatibility contexts;
-+     * this makes win32u keep a root context per profile, so a context shares only with
-+     * its own kind. */
-+    .broken_sharing          = TRUE,
-+};
-+
-+static BOOL osmesa_load(void)
-+{
-+    if (!(osmesa_handle = dlopen(SONAME_LIBOSMESA, RTLD_NOW | RTLD_GLOBAL)))
-+    {
-+        ERR("failed to load %s: %s\n", SONAME_LIBOSMESA, dlerror());
-+        return FALSE;
-+    }
-+
-+#define LOAD_FUNCPTR(f) \
-+    if (!(p_##f = dlsym(osmesa_handle, #f))) { ERR("%s not found in %s\n", #f, SONAME_LIBOSMESA); goto failed; }
-+    LOAD_FUNCPTR(OSMesaCreateContextAttribs)
-+    LOAD_FUNCPTR(OSMesaCreateContextExt)
-+    LOAD_FUNCPTR(OSMesaDestroyContext)
-+    LOAD_FUNCPTR(OSMesaMakeCurrent)
-+    LOAD_FUNCPTR(OSMesaGetCurrentContext)
-+    LOAD_FUNCPTR(OSMesaGetColorBuffer)
-+    LOAD_FUNCPTR(OSMesaPixelStore)
-+    LOAD_FUNCPTR(OSMesaGetProcAddress)
-+#undef LOAD_FUNCPTR
 +    return TRUE;
 +
 +failed:
-+    dlclose(osmesa_handle);
-+    osmesa_handle = NULL;
++    opengl_drawable_release(&gl->base);
 +    return FALSE;
 +}
++
++static struct opengl_driver_funcs renku_driver_funcs =
++{
++    .p_init_egl_platform = renku_init_egl_platform,
++    .p_surface_create    = renku_opengl_surface_create,
++};
 +
 +/***********************************************************************
 + *          RENKU_OpenGLInit
 + *
-+ * Called once per process, when win32u first needs GL (display_funcs_init).
++ * Called once per process, when win32u first needs GL (display_funcs_init), with win32u's own
++ * EGL functions in *driver_funcs when it has loaded libEGL.
 + */
 +UINT RENKU_OpenGLInit(UINT version, const struct opengl_funcs *opengl_funcs,
 +                      const struct opengl_driver_funcs **driver_funcs)
@@ -7680,24 +7572,37 @@ index 00000000..d7e5f28c
 +        ERR("version mismatch, win32u wants %u but the driver has %u\n", version, WINE_OPENGL_DRIVER_VERSION);
 +        return STATUS_INVALID_PARAMETER;
 +    }
-+    if (!osmesa_load()) return STATUS_NOT_SUPPORTED;
-+
++    if (!opengl_funcs->egl_handle)
++    {
++        ERR("%s did not load, no OpenGL\n", SONAME_LIBEGL);
++        return STATUS_NOT_SUPPORTED;
++    }
 +    funcs = opengl_funcs;
-+    *driver_funcs = &osmesa_driver_funcs;
-+    TRACE("OpenGL through %s\n", SONAME_LIBOSMESA);
++
++    renku_driver_funcs.p_get_proc_address      = (*driver_funcs)->p_get_proc_address;
++    renku_driver_funcs.p_init_pixel_formats    = (*driver_funcs)->p_init_pixel_formats;
++    renku_driver_funcs.p_describe_pixel_format = (*driver_funcs)->p_describe_pixel_format;
++    renku_driver_funcs.p_init_extensions       = (*driver_funcs)->p_init_extensions;
++    renku_driver_funcs.p_context_create        = (*driver_funcs)->p_context_create;
++    renku_driver_funcs.p_context_destroy       = (*driver_funcs)->p_context_destroy;
++    renku_driver_funcs.p_context_activate      = (*driver_funcs)->p_context_activate;
++    renku_driver_funcs.p_pbuffer_create        = (*driver_funcs)->p_pbuffer_create;
++
++    *driver_funcs = &renku_driver_funcs;
++    TRACE("OpenGL through %s\n", SONAME_LIBEGL);
 +    return STATUS_SUCCESS;
 +}
 +
-+#else /* SONAME_LIBOSMESA */
++#else /* SONAME_LIBEGL */
 +
 +UINT RENKU_OpenGLInit(UINT version, const struct opengl_funcs *opengl_funcs,
 +                      const struct opengl_driver_funcs **driver_funcs)
 +{
-+    ERR("built without OSMesa, no OpenGL\n");
++    ERR("built without EGL, no OpenGL\n");
 +    return STATUS_NOT_SUPPORTED;
 +}
 +
-+#endif /* SONAME_LIBOSMESA */
++#endif /* SONAME_LIBEGL */
 diff --git a/dlls/winerenku.drv/renku.h b/dlls/winerenku.drv/renku.h
 index 6051b58a..2b9370d9 100644
 --- a/dlls/winerenku.drv/renku.h
@@ -7723,7 +7628,7 @@ index 6051b58a..2b9370d9 100644
  extern struct window_surface *renku_surface_create(HWND hwnd, struct be_window *window,
                                                     const RECT *rect);
 diff --git a/dlls/winerenku.drv/renku_be.h b/dlls/winerenku.drv/renku_be.h
-index d0119f32..7edff3a5 100644
+index d0119f32..adadc46e 100644
 --- a/dlls/winerenku.drv/renku_be.h
 +++ b/dlls/winerenku.drv/renku_be.h
 @@ -59,6 +59,8 @@ struct be_bitmap;
@@ -7735,7 +7640,7 @@ index d0119f32..7edff3a5 100644
  
  /* One BWindow. The handle is reference counted and stays valid after the BWindow has gone:
   * every call on it then does nothing. */
-@@ -107,6 +109,21 @@ void be_window_set_bitmap(struct be_window *window, struct be_bitmap *bitmap, in
+@@ -107,6 +109,39 @@ void be_window_set_bitmap(struct be_window *window, struct be_bitmap *bitmap, in
  /* Redraw rect, in window coordinates. */
  void be_window_invalidate(struct be_window *window, const struct be_rect *rect);
  
@@ -7753,6 +7658,24 @@ index d0119f32..7edff3a5 100644
 +void be_layer_set_bitmap(struct be_layer *layer, struct be_bitmap *bitmap);
 +/* Removes the layer and frees the handle. */
 +void be_layer_destroy(struct be_layer *layer);
++
++/* The native window of an OpenGL window surface: what Mesa's EGL driver for RenkuOS takes as
++ * eglCreateWindowSurface's native window (a BitmapHook). Mesa asks it the surface's size and
++ * hands it every frame. */
++struct be_gl_window;
++struct be_gl_window *be_gl_window_create(int width, int height);
++/* The pointer to pass to eglCreateWindowSurface. */
++void *be_gl_window_native(struct be_gl_window *window);
++/* The size the frames after the next swap or make-current should have. */
++void be_gl_window_set_size(struct be_gl_window *window, int width, int height);
++/* The frame the last swap handed over, once: B, G, R, A in memory, top row first, stride bytes
++ * a row, width x height pixels in the bitmap's top-left corner. Valid until the next swap.
++ * Returns 0 if no frame came since the last call. */
++int be_gl_window_frame(struct be_gl_window *window, const void **bits, int *stride, int *width,
++                       int *height);
++/* The driver is done with it: after eglDestroySurface, or when eglCreateWindowSurface failed.
++ * It is freed once Mesa is done with it too. */
++void be_gl_window_release(struct be_gl_window *window);
 +
  /* Events from the Be side, in the order they happened. */
  enum be_event_type
@@ -7806,7 +7729,7 @@ index e7305319..c1b9a0b2 100644
 2.47.3
 
 
-From 262228eeb39d402877c7e1735def67c3c988d646 Mon Sep 17 00:00:00 2001
+From f4c5ee74ffb7bb3be7222d7829dbeae58ee05ba1 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 12 Nov 2026 12:36:22 +1000
 Subject: [PATCH 19/31] winerenku.drv: Show a window in a view of another
@@ -7888,7 +7811,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 dlls/winerenku.drv/renku_host.h
 
 diff --git a/dlls/winerenku.drv/Makefile.in b/dlls/winerenku.drv/Makefile.in
-index 9177554c..0a5d4efd 100644
+index 212df103..e4dae64b 100644
 --- a/dlls/winerenku.drv/Makefile.in
 +++ b/dlls/winerenku.drv/Makefile.in
 @@ -8,6 +8,7 @@ SOURCES = \
@@ -7897,8 +7820,8 @@ index 9177554c..0a5d4efd 100644
  	be_event.cpp \
 +	be_host.cpp \
  	be_keymap.cpp \
+ 	be_opengl.cpp \
  	be_window.cpp \
- 	clipboard.c \
 diff --git a/dlls/winerenku.drv/be_app.cpp b/dlls/winerenku.drv/be_app.cpp
 index c63abf43..c0925426 100644
 --- a/dlls/winerenku.drv/be_app.cpp
@@ -8508,12 +8431,12 @@ index 2b9370d9..4ce80765 100644
  
  /* UTF-8 copy of a Win32 string, malloc()ed; NULL on failure. */
 diff --git a/dlls/winerenku.drv/renku_be.h b/dlls/winerenku.drv/renku_be.h
-index 7edff3a5..9e5785e5 100644
+index adadc46e..ba7c4ac6 100644
 --- a/dlls/winerenku.drv/renku_be.h
 +++ b/dlls/winerenku.drv/renku_be.h
-@@ -124,6 +124,31 @@ void be_layer_set_bitmap(struct be_layer *layer, struct be_bitmap *bitmap);
- /* Removes the layer and frees the handle. */
- void be_layer_destroy(struct be_layer *layer);
+@@ -142,6 +142,31 @@ int be_gl_window_frame(struct be_gl_window *window, const void **bits, int *stri
+  * It is freed once Mesa is done with it too. */
+ void be_gl_window_release(struct be_gl_window *window);
  
 +/* A host: a native program that shows one Wine window in a view of its own, instead of the
 + * window getting a BWindow (renku_host.h has the protocol). The handle is reference counted;
@@ -8543,7 +8466,7 @@ index 7edff3a5..9e5785e5 100644
  /* Events from the Be side, in the order they happened. */
  enum be_event_type
  {
-@@ -137,6 +162,7 @@ enum be_event_type
+@@ -155,6 +180,7 @@ enum be_event_type
      BE_EVENT_MINIMIZE,      /* down: minimize (1) or restore (0), from the decorator or the Deskbar */
      BE_EVENT_ZOOM,          /* the decorator's zoom button */
      BE_EVENT_CLIPBOARD,     /* another program changed the system clipboard (be_clipboard_watch) */
@@ -9015,7 +8938,7 @@ index c1b9a0b2..fc986d6b 100644
 2.47.3
 
 
-From 1429db178fc710a85d0fb9ecb433a34d0fe2057f Mon Sep 17 00:00:00 2001
+From da567cf88d66d17d1ab6d7d304d2dd774c3979f6 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:18 +1000
 Subject: [PATCH 20/31] winemediakit.drv: Add a Media Kit audio driver
@@ -9090,7 +9013,7 @@ GetMixFormat; a running stream keeps its player).
  create mode 100644 dlls/winemediakit.drv/mediakit.c
 
 diff --git a/configure.ac b/configure.ac
-index 44ccfe4a..16822019 100644
+index f3601dd9..d516f335 100644
 --- a/configure.ac
 +++ b/configure.ac
 @@ -44,6 +44,7 @@ AC_ARG_WITH(gstreamer, AS_HELP_STRING([--without-gstreamer],[do not use GStreame
@@ -9101,10 +9024,10 @@ index 44ccfe4a..16822019 100644
  AC_ARG_WITH(mingw,     AS_HELP_STRING([--without-mingw],[do not use the MinGW cross-compiler]))
  AC_ARG_WITH(netapi,    AS_HELP_STRING([--without-netapi],[do not use the Samba NetAPI library]))
  AC_ARG_WITH(opencl,    AS_HELP_STRING([--without-opencl],[do not use OpenCL]),
-@@ -1513,9 +1514,20 @@ case $host_os in
-     fi
-     WINE_ERROR_WITH(osmesa,[test "x$with_renku" != "xno" -a -z "$ac_cv_lib_soname_OSMesa"],
-                     [OSMesa development files (GL/osmesa.h, libOSMesa) not found, the RenkuOS driver won't support OpenGL.])
+@@ -1508,9 +1509,20 @@ case $host_os in
+     dnl (SONAME_LIBEGL, found above). Without it the driver has no OpenGL and no Direct3D.
+     WINE_ERROR_WITH(opengl,[test "x$with_renku" != "xno" -a -z "$ac_cv_lib_soname_EGL"],
+                     [EGL ${notice_platform}development files not found, the RenkuOS driver won't support OpenGL.])
 +    dnl The Media Kit audio driver (winemediakit.drv): BSoundPlayer and the system mixer.
 +    if test "x$with_mediakit" != "xno"
 +    then
@@ -9122,7 +9045,7 @@ index 44ccfe4a..16822019 100644
      ;;
  esac
  
-@@ -1944,8 +1956,8 @@ WINE_NOTICE_WITH(netapi,[test "x$ac_cv_lib_soname_netapi" = "x"],
+@@ -1939,8 +1951,8 @@ WINE_NOTICE_WITH(netapi,[test "x$ac_cv_lib_soname_netapi" = "x"],
  
  
  dnl **** Check for any sound system ****
@@ -9133,7 +9056,7 @@ index 44ccfe4a..16822019 100644
  then
      WINE_WARNING([No sound system was found. Windows applications will be silent.])
  fi
-@@ -3363,6 +3375,7 @@ WINE_CONFIG_MAKEFILE(dlls/winegstreamer)
+@@ -3358,6 +3370,7 @@ WINE_CONFIG_MAKEFILE(dlls/winegstreamer)
  WINE_CONFIG_MAKEFILE(dlls/winehid.sys)
  WINE_CONFIG_MAKEFILE(dlls/winemac.drv)
  WINE_CONFIG_MAKEFILE(dlls/winemapi)
@@ -11184,7 +11107,7 @@ index 00000000..dcb6d8f1
 2.47.3
 
 
-From 351bfb7c8497564afe2c1d000c6463517e59df07 Mon Sep 17 00:00:00 2001
+From 4cad82bee4a515f339627ffad965e13bfd969e5e Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 11:21:13 +1000
 Subject: [PATCH 21/31] winemediakit.drv: Capture through BMediaRecorder.
@@ -12141,7 +12064,7 @@ index dcb6d8f1..914f065d 100644
 2.47.3
 
 
-From d5a2024c68d697739db85c31b07d59b78a120f52 Mon Sep 17 00:00:00 2001
+From edba79c0cf502f4fb15b1b990ba6fec70dc14601 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:25 +1000
 Subject: [PATCH 22/31] mmdevapi: Try the Media Kit driver first.
@@ -12188,7 +12111,7 @@ index 70eace86..e3bf759e 100644
 2.47.3
 
 
-From f78ab7385c567ea221e30bd21edb3c26526f5f25 Mon Sep 17 00:00:00 2001
+From 186c6627e029bb109d17fdc1abf7c5d56d086aa7 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 14:57:02 +1000
 Subject: [PATCH 23/31] winemediakit.drv: Lower the latency of shared streams.
@@ -12560,7 +12483,7 @@ index 914f065d..7ef59d2f 100644
 2.47.3
 
 
-From 7ef4ace8d6a2bc73b592316f819ce89eb0558562 Mon Sep 17 00:00:00 2001
+From 38863ffbef0d942443b7a4a9a3e75cfc51cb6126 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
 Subject: [PATCH 24/31] winemediakit.drv: Play exclusive streams straight to
@@ -13163,7 +13086,7 @@ index 7ef59d2f..503ca24a 100644
 2.47.3
 
 
-From c2fe6972b40e7d7ad11c0ca6f5cc4b7273561033 Mon Sep 17 00:00:00 2001
+From 15f07371128b49d4630a5ba7d12cfb4647506d34 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
 Subject: [PATCH 25/31] mmdevapi: Let winemediakit.drv take event-driven
@@ -13212,7 +13135,7 @@ index e22dae1b..e5b5fe4c 100644
 2.47.3
 
 
-From d8815146743d8669cbccbf395a6bcb597b4238d5 Mon Sep 17 00:00:00 2001
+From 7bb1eaa354eabb14710437d063c9e3f96310b7b9 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 16:50:38 +1000
 Subject: [PATCH 26/31] winemediakit.drv: Let an exclusive stream have fewer
@@ -13366,7 +13289,7 @@ index 503ca24a..48466c03 100644
 2.47.3
 
 
-From fa4fd6b74428dc47e6bc754279a821490015025a Mon Sep 17 00:00:00 2001
+From aba72358084cf81df246c587fbdc0a315eff088a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
 Subject: [PATCH 27/31] server: Set thread priorities on Haiku.
@@ -13522,7 +13445,7 @@ index 4522128d..1ff16ca4 100644
 2.47.3
 
 
-From bb51678f2f550da88967f9161cec530b4120f42a Mon Sep 17 00:00:00 2001
+From 39c846c96607a7072eb0e1610eb264ff24931096 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
 Subject: [PATCH 28/31] avrt: Give MMCSS audio tasks a real-time priority on
@@ -13849,7 +13772,7 @@ index 00000000..20e14bf6
 2.47.3
 
 
-From 72da18d98cd3df899e2dfe0e8aca8103ebcb84c3 Mon Sep 17 00:00:00 2001
+From de6e43dec1ca221f48c9cc3946080308d02ade1b Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
 Subject: [PATCH 29/31] winemediakit.drv: Run the event thread in the real-time
@@ -13921,7 +13844,7 @@ index 48466c03..946aa068 100644
 2.47.3
 
 
-From 394a9a25cd9d6a02dc5c43dbe828bf09f24cca82 Mon Sep 17 00:00:00 2001
+From 589fed7e141468c40777f287e38aac9471dffb09 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 18:46:45 +1000
 Subject: [PATCH 30/31] winemediakit.drv: Fix exclusive streams whose period is
@@ -14168,7 +14091,7 @@ index 946aa068..0a018c01 100644
 2.47.3
 
 
-From d40fb0b24b074b3b71744da22fbe1a6776f81b13 Mon Sep 17 00:00:00 2001
+From 7f19eba636f804e81279c9b1b6b880450dffd27c Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 09:39:54 +1000
 Subject: [PATCH 31/31] winemediakit.drv: Keep exclusive events in the card's

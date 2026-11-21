@@ -192,10 +192,30 @@ extension should be registered.**
     `winsys/sw/hgl`. Hardware OpenGL through Zink on a Vulkan GPU driver is new Mesa
     work.
 - Surfaceless desktop GL works on Mesa 26.3.1 and draws (§2.1).
-- **check:** whether win32u's EGL path, with winerenku.drv presenting the pbuffer, passes
-  the GL gates of NATIVE-DRIVER-PLAN.md §6 on Mesa 26.3.1.
-- **check:** whether win32u's EGL setup still hangs explorer. It did with Mesa 22.0.5, which
-  is why this port builds `--without-opengl` (README, REVISION 2).
+- **Answered (step D, 2026-11-21, nightly 95 hrev60072+1180):** win32u's EGL path passes the
+  GL gates of NATIVE-DRIVER-PLAN.md §6, and its setup no longer hangs explorer: a new prefix
+  is created in 27 s. It took a different design than the one above, and four fixes to Mesa's
+  EGL driver, both found with `probes/eglhookprobe.cpp`, a native program that drives EGL as
+  the driver does (40/40 three times on Mesa REVISION 3):
+  - **Not the surfaceless platform.** Mesa makes window surfaces only on its native platform,
+    the default display; on the surfaceless and device platforms `eglCreateWindowSurface`
+    fails (`src/egl/main/eglapi.c`). win32u's own surfaceless driver renders a window into
+    framebuffer objects but shows a same-process window's frames nowhere. So the driver asks
+    for the default display, and gives each window surface a `BitmapHook`, the native window
+    `BGLView` passes too: Mesa asks it the window's size, and every swap hands it the
+    `BBitmap` llvmpipe rendered into, with no readback. Mesa pads that bitmap (a 200x100
+    surface had a 256x128 one), reads a new size only at make-current and after a swap, and
+    needs a BApplication to make it.
+  - **Mesa's fixes** (in the Mesa recipe's REVISION 3): the display lacked
+    `EGL_KHR_create_context_no_error`, which win32u requires, so win32u refused it; context
+    attributes were ignored, so a core request got a compatibility context; the config
+    claimed alpha and no stencil while surfaces had stencil and no alpha; and making a
+    pbuffer current called the window hook a pbuffer does not have and crashed. The
+    surface functions' debug lines are gone too.
+  - Results, from the work tree, three runs each: `glprobe` 29/29 (4.6 core and
+    compatibility contexts, about 1,200 to 1,370 frames a second), `d3dprobe` 8/8, `hostprobe`
+    20/20. A window surface still reports 0x0 to `eglQuerySurface` (nothing in Wine reads
+    it), and there is one config, without multisampling.
 
 ## 4. Design
 
@@ -273,9 +293,11 @@ E change this port.
   the loader and headers patch.
 - **C. `wsi_common_renku.cpp`**, plus the platform line in lavapipe, then in RADV, ANV and
   NVK. Test with a native vkcube on lavapipe.
-- **D. Wine OpenGL on EGL:** patch 19 moves from OSMesa to win32u's EGL surfaceless path,
-  and the recipe's requirements change from `libosmesa` to `libEGL`. NATIVE-DRIVER-PLAN.md
-  §6's gates must pass again.
+- **D. Wine OpenGL on EGL:** patch 18 (19 before REVISION 16 dropped a patch) moves from
+  OSMesa to win32u's EGL code, and the recipe's requirements change from `libosmesa` to
+  `libEGL` and `mesa_eglvnd`. NATIVE-DRIVER-PLAN.md §6's gates must pass again. **Done in
+  REVISION 17, 2026-11-21** (§3.4): on the default display, not the surfaceless one, and with
+  four fixes to Mesa's EGL driver.
 - **E. Wine Vulkan:** `winerenku.drv/vulkan.c`, and the extension in winevulkan
   (`make_vulkan`). Gates:
 

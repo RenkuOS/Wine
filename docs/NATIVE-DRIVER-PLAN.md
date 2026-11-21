@@ -352,6 +352,12 @@ Results:
   `probes/d3dprobe.c`, 8/8. Gate 4 now reads a test pattern back from the screen itself
   (`probes/screencheck.cpp`), and also covers a GL child window, the GDI fallback under an
   overlapping window, the last frame of a burst and a resize. Gate 5 waits for G6.
+- **On EGL** (REVISION 17, 2026-11-21, build VM, nightly 95 hrev60072+1180, Mesa 26.3.1
+  REVISION 3 built for RenkuOS, from the work tree, three runs each): OSMesa is gone (Mesa
+  removed it in 25.1), and GL goes through win32u's EGL code with the driver's window
+  surfaces. Gate 1 is now `probes/eglhookprobe.cpp`, 40/40; gates 2 and 4 `glprobe`, 29/29
+  (a 3.2 core request now gets a core context); gate 3 `d3dprobe`, 8/8; `hostprobe` 20/20.
+  A new prefix is created with no hang. See [VULKAN-PLAN.md](VULKAN-PLAN.md) §3.4.
 
 ### Drawing is not the same as working
 
