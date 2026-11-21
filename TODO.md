@@ -4,7 +4,7 @@ What could be done to improve the port, grouped by area, most useful first withi
 Each item says why it matters, and where the work goes when that is known. Items marked
 **check** describe a gap that hasn't been confirmed yet. Look before starting on one of those.
 
-State as of 2026-11-21: Wine 11.21, REVISION 15, 64-bit Windows programs only. Facts about
+State as of 2026-11-21: Wine 11.21, REVISION 16, 64-bit Windows programs only. Facts about
 the build come from that build's `config.h`, its `config.log`, and the libraries its unix
 modules link (`objdump -p`).
 
@@ -29,7 +29,7 @@ How to change a patch is in [AGENTS.md](AGENTS.md) and the [README](README.md).
 ## 2. Kernel: 32-bit programs and debugging (RenkuOS/Source)
 
 These changes go to [RenkuOS/Source](https://github.com/RenkuOS/Source) as their own pull
-requests, never into this repo. The Wine side is already here (patches 11 and 13) and does
+requests, never into this repo. The Wine side is already here (patches 10 and 12) and does
 nothing until the kernel supports it.
 
 - [ ] **WoW64: 32-bit Windows programs.** They need per-team LDT entries, FS/DS/ES kept per
@@ -59,7 +59,7 @@ Open items from the patch table and [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRI
 - [ ] HiDPI scaling.
 - [ ] Program cursor shapes. Left out on purpose so far; a version is in `attic/`.
 - [ ] Layered (translucent) and shaped windows, as far as app_server can draw them.
-- [ ] Direct3D in a window shown in another program's view (patch 20's hosted mode).
+- [ ] Direct3D in a window shown in another program's view (patch 19's hosted mode).
 
 ## 4. 3D graphics
 
@@ -85,15 +85,15 @@ Open items from the patch table and [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRI
 
 ## 6. Audio and MIDI
 
-- [x] **A Media Kit audio driver.** `winemediakit.drv`, patches 21–23 (REVISION 11): playback
+- [x] **A Media Kit audio driver.** `winemediakit.drv`, patches 20–22 (REVISION 11): playback
   through `BSoundPlayer` and the system mixer, capture through `BMediaRecorder`, chosen by
-  mmdevapi whenever media_server runs; patches 24–26 (REVISION 12): lower latency in shared
-  mode, and exclusive mode straight to the sound card; patches 27–30 (REVISION 13): exclusive
+  mmdevapi whenever media_server runs; patches 23–25 (REVISION 12): lower latency in shared
+  mode, and exclusive mode straight to the sound card; patches 26–29 (REVISION 13): exclusive
   streams with fewer channels than the device, Windows thread priorities on RenkuOS, and a
-  real-time priority for MMCSS audio tasks and the driver's event thread; patch 31 (REVISION
-  14): exclusive streams whose period is not the device's buffer; patch 32 (REVISION 15):
+  real-time priority for MMCSS audio tasks and the driver's event thread; patch 30 (REVISION
+  14): exclusive streams whose period is not the device's buffer; patch 31 (REVISION 15):
   exclusive events in the card's time, capture as the input comes, and discontinuities
-  flagged. See the README's
+  flagged; REVISION 16: wineoss no longer built, the Media Kit is the only audio path. See the README's
   *Audio*. Still open:
   - the latency of a real round trip, measured (only the Media Kit's figures so far);
   - what a running stream does when the media services restart (not tried);
@@ -152,6 +152,6 @@ Open items from the patch table and [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRI
 ## 10. Upstream
 
 - [ ] **Offer the fixes that aren't RenkuOS-specific to Wine** (WineHQ's GitLab), so this
-  port carries fewer patches. Candidates: patch 5 (dxgi `WaitForVBlank`), 6 (sechost failure
-  actions), 7 (msiexec and rundll32 manifests) and 8 (`free_async_queue()` double release).
+  port carries fewer patches. Candidates: patch 4 (dxgi `WaitForVBlank`), 5 (sechost failure
+  actions), 6 (msiexec and rundll32 manifests) and 7 (`free_async_queue()` double release).
   Read WineHQ's contribution rules first, including any on AI-assisted work.
