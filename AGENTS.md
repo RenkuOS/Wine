@@ -118,7 +118,7 @@ Do not re-derive or contradict them without new evidence.
   identical to the previous revision's are the symptom, not reassurance.
 - **Upstream Wine is not forked.** Patches change upstream files minimally and never delete
   them (§6), so the set still rebases onto each Wine release.
-- **Credit the HaikuPorts patches.** The first patches are HaikuPorts' (on 11.21: 1 by X512;
+- **Credit the HaikuPorts patches.** The first patches are HaikuPorts' (on 11.22: 1 by X512;
   `tools/status.sh` lists the authors by patch). Their `From:` lines are the
   licence's attribution trail: keep them, and never fold their work into a local patch. They
   are not frozen, though: a hunk or a whole patch this port does not need (one for a driver

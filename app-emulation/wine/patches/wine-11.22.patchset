@@ -1,4 +1,4 @@
-From 3214897ec115b208fb016acde50943bc102295aa Mon Sep 17 00:00:00 2001
+From 85414a2f498d60e65a1bd1dfdfda3a6bd2a27a1c Mon Sep 17 00:00:00 2001
 From: X512 <danger_mail@list.ru>
 Date: Sun, 3 May 2026 11:49:20 +0200
 Subject: [PATCH 01/31] 11.8 patches
@@ -54,10 +54,10 @@ the handler is upstream's; the local patch that removed the wait is dropped with
  19 files changed, 232 insertions(+), 2 deletions(-)
 
 diff --git a/dlls/crypt32/unixlib.c b/dlls/crypt32/unixlib.c
-index e5de77a2..4fd62f52 100644
+index fb3d22ee..bfd0718a 100644
 --- a/dlls/crypt32/unixlib.c
 +++ b/dlls/crypt32/unixlib.c
-@@ -948,6 +948,9 @@ static void import_certs_from_path(LPCSTR path, BOOL allow_dir)
+@@ -945,6 +945,9 @@ static void import_certs_from_path(LPCSTR path, BOOL allow_dir)
  }
  
  static const char * const CRYPT_knownLocations[] = {
@@ -67,7 +67,7 @@ index e5de77a2..4fd62f52 100644
   "/etc/ssl/certs/ca-certificates.crt",
   "/etc/ssl/certs",
   "/etc/pki/tls/certs/ca-bundle.crt",
-@@ -955,6 +958,7 @@ static const char * const CRYPT_knownLocations[] = {
+@@ -952,6 +955,7 @@ static const char * const CRYPT_knownLocations[] = {
   "/usr/local/share/certs/",
   "/etc/sfw/openssl/certs",
   "/etc/security/cacerts",  /* Android */
@@ -137,10 +137,10 @@ index 5dde1724..56e476cd 100644
      close( fd );
  
 diff --git a/dlls/ntdll/unix/file.c b/dlls/ntdll/unix/file.c
-index f63b6bdf..5bd392ae 100644
+index d99a9a10..2b32bf65 100644
 --- a/dlls/ntdll/unix/file.c
 +++ b/dlls/ntdll/unix/file.c
-@@ -165,6 +165,11 @@ typedef struct
+@@ -166,6 +166,11 @@ typedef struct
  
  #endif  /* linux */
  
@@ -152,7 +152,7 @@ index f63b6bdf..5bd392ae 100644
  #define IS_SEPARATOR(ch)   ((ch) == '\\' || (ch) == '/')
  
  #define INVALID_NT_CHARS   '*','?','<','>','|','"'
-@@ -7180,6 +7185,7 @@ NTSTATUS WINAPI NtQueryVolumeInformationFile( HANDLE handle, IO_STATUS_BLOCK *io
+@@ -7336,6 +7341,7 @@ NTSTATUS WINAPI NtQueryVolumeInformationFile( HANDLE handle, IO_STATUS_BLOCK *io
          }
  
          if (!get_mountmgr_fs_info( handle, fd, &drive, sizeof(drive) )) fs_type = drive.fs_type;
@@ -160,7 +160,7 @@ index f63b6bdf..5bd392ae 100644
          else
          {
              struct statfs stfs;
-@@ -7211,6 +7217,7 @@ NTSTATUS WINAPI NtQueryVolumeInformationFile( HANDLE handle, IO_STATUS_BLOCK *io
+@@ -7367,6 +7373,7 @@ NTSTATUS WINAPI NtQueryVolumeInformationFile( HANDLE handle, IO_STATUS_BLOCK *io
  #endif
              }
          }
@@ -205,7 +205,7 @@ index ced0a36c..cb3d6c94 100644
      }
  
 diff --git a/dlls/ntdll/unix/server.c b/dlls/ntdll/unix/server.c
-index fa9138d2..d626ad11 100644
+index c80226f0..6cc9fbde 100644
 --- a/dlls/ntdll/unix/server.c
 +++ b/dlls/ntdll/unix/server.c
 @@ -70,6 +70,9 @@
@@ -396,7 +396,7 @@ index 9674d0f1..a4c42deb 100644
                  *(int *)out_buffer = !value;
              }
 diff --git a/dlls/ntdll/unix/system.c b/dlls/ntdll/unix/system.c
-index aaae9a2f..7ecb8b4c 100644
+index 83084b89..0e2e8ce3 100644
 --- a/dlls/ntdll/unix/system.c
 +++ b/dlls/ntdll/unix/system.c
 @@ -25,6 +25,12 @@
@@ -412,7 +412,7 @@ index aaae9a2f..7ecb8b4c 100644
  #include <fcntl.h>
  #include <string.h>
  #include <stdarg.h>
-@@ -2711,6 +2717,16 @@ static void get_performance_info( SYSTEM_PERFORMANCE_INFORMATION *info )
+@@ -2731,6 +2737,16 @@ static void get_performance_info( SYSTEM_PERFORMANCE_INFORMATION *info )
      }
  #endif
  
@@ -430,7 +430,7 @@ index aaae9a2f..7ecb8b4c 100644
      if (!totalswap) totalswap = page_size;
  
 diff --git a/dlls/ntdll/unix/thread.c b/dlls/ntdll/unix/thread.c
-index 070effd9..85d888d0 100644
+index 11171ccf..8a308515 100644
 --- a/dlls/ntdll/unix/thread.c
 +++ b/dlls/ntdll/unix/thread.c
 @@ -24,6 +24,16 @@
@@ -450,7 +450,7 @@ index 070effd9..85d888d0 100644
  #include <assert.h>
  #include <errno.h>
  #include <fcntl.h>
-@@ -2047,6 +2057,13 @@ BOOL get_thread_times(int unix_pid, int unix_tid, LARGE_INTEGER *kernel_time, LA
+@@ -2071,6 +2081,13 @@ BOOL get_thread_times(int unix_pid, int unix_tid, LARGE_INTEGER *kernel_time, LA
      }
      procstat_close(pstat);
      return ret;
@@ -465,7 +465,7 @@ index 070effd9..85d888d0 100644
      static int once;
      if (!once++) FIXME("not implemented on this platform\n");
 diff --git a/dlls/ntdll/unix/virtual.c b/dlls/ntdll/unix/virtual.c
-index b61da599..1899ca3d 100644
+index 84f2a39e..937d3f13 100644
 --- a/dlls/ntdll/unix/virtual.c
 +++ b/dlls/ntdll/unix/virtual.c
 @@ -24,6 +24,17 @@
@@ -486,7 +486,7 @@ index b61da599..1899ca3d 100644
  #include <assert.h>
  #include <errno.h>
  #include <fcntl.h>
-@@ -721,6 +732,45 @@ static void release_builtin_module( void *module )
+@@ -730,6 +741,45 @@ static void release_builtin_module( void *module )
      free( builtin );
  }
  
@@ -532,7 +532,7 @@ index b61da599..1899ca3d 100644
  
  /***********************************************************************
   *           get_builtin_so_handle
-@@ -4080,6 +4130,7 @@ NTSTATUS virtual_alloc_thread_stack( INITIAL_TEB *stack, ULONG_PTR limit_low, UL
+@@ -4230,6 +4280,7 @@ NTSTATUS virtual_alloc_thread_stack( INITIAL_TEB *stack, ULONG_PTR limit_low, UL
  
      if (!reserve_size) reserve_size = main_image_info.MaximumStackSize;
      if (!commit_size) commit_size = main_image_info.CommittedStackSize;
@@ -619,7 +619,7 @@ index be2a3494..52343a7c 100644
      HANDLE              hFile = INVALID_HANDLE_VALUE;
      enum dbg_start      ds;
 diff --git a/server/change.c b/server/change.c
-index 37fa9460..34f3522a 100644
+index a81a39db..aca57ed1 100644
 --- a/server/change.c
 +++ b/server/change.c
 @@ -36,6 +36,9 @@
@@ -633,7 +633,7 @@ index 37fa9460..34f3522a 100644
  #include "ntstatus.h"
  #include "windef.h"
 diff --git a/server/fd.c b/server/fd.c
-index 7cb48a2d..fa51e21f 100644
+index 7384cf0b..5edd2e59 100644
 --- a/server/fd.c
 +++ b/server/fd.c
 @@ -86,6 +86,10 @@
@@ -679,7 +679,7 @@ index 0b38e238..1b0f56ec 100644
  
  void init_signals(void)
 diff --git a/server/sock.c b/server/sock.c
-index caa32a32..837ae2f2 100644
+index 93505d57..1c0ea9e6 100644
 --- a/server/sock.c
 +++ b/server/sock.c
 @@ -95,6 +95,10 @@
@@ -693,7 +693,7 @@ index caa32a32..837ae2f2 100644
  #include "ntstatus.h"
  #include "windef.h"
  #include "winternl.h"
-@@ -1859,7 +1863,9 @@ static int get_unix_protocol( int family, int protocol )
+@@ -1860,7 +1864,9 @@ static int get_unix_protocol( int family, int protocol )
          case WS_IPPROTO_ICMPV6: return IPPROTO_ICMPV6;
          case WS_IPPROTO_IGMP: return IPPROTO_IGMP;
          case WS_IPPROTO_IP: return IPPROTO_IP;
@@ -703,7 +703,7 @@ index caa32a32..837ae2f2 100644
          case WS_IPPROTO_IPV6: return IPPROTO_IPV6;
          case WS_IPPROTO_RAW: return IPPROTO_RAW;
          case WS_IPPROTO_TCP: return IPPROTO_TCP;
-@@ -2389,7 +2395,9 @@ static unsigned int sock_get_error( int err )
+@@ -2390,7 +2396,9 @@ static unsigned int sock_get_error( int err )
          case EPROTOTYPE:        return WSAEPROTOTYPE;
          case ENOPROTOOPT:       return WSAENOPROTOOPT;
          case EPROTONOSUPPORT:   return WSAEPROTONOSUPPORT;
@@ -713,7 +713,7 @@ index caa32a32..837ae2f2 100644
          case EOPNOTSUPP:        return WSAEOPNOTSUPP;
          case EPFNOSUPPORT:      return WSAEPFNOSUPPORT;
          case EAFNOSUPPORT:      return WSAEAFNOSUPPORT;
-@@ -2405,7 +2413,9 @@ static unsigned int sock_get_error( int err )
+@@ -2406,7 +2414,9 @@ static unsigned int sock_get_error( int err )
          case EISCONN:           return WSAEISCONN;
          case ENOTCONN:          return WSAENOTCONN;
          case ESHUTDOWN:         return WSAESHUTDOWN;
@@ -723,7 +723,7 @@ index caa32a32..837ae2f2 100644
          case ETIMEDOUT:         return WSAETIMEDOUT;
          case ECONNREFUSED:      return WSAECONNREFUSED;
          case ELOOP:             return WSAELOOP;
-@@ -2456,7 +2466,9 @@ static int sock_get_ntstatus( int err )
+@@ -2457,7 +2467,9 @@ static int sock_get_ntstatus( int err )
          case EDESTADDRREQ:      return STATUS_INVALID_PARAMETER;
          case EMSGSIZE:          return STATUS_BUFFER_OVERFLOW;
          case EPROTONOSUPPORT:
@@ -733,7 +733,7 @@ index caa32a32..837ae2f2 100644
          case EPFNOSUPPORT:
          case EAFNOSUPPORT:
          case EPROTOTYPE:        return STATUS_NOT_SUPPORTED;
-@@ -4229,6 +4241,7 @@ static MIB_TCP_STATE get_tcp_socket_state( int fd )
+@@ -4230,6 +4242,7 @@ static MIB_TCP_STATE get_tcp_socket_state( int fd )
      #define tcp_info tcp_connection_info
  #endif
  
@@ -741,7 +741,7 @@ index caa32a32..837ae2f2 100644
      struct tcp_info info;
      socklen_t info_len = sizeof(info);
      if (getsockopt( fd, IPPROTO_TCP, TCP_INFO, &info, &info_len ) == 0)
-@@ -4236,6 +4249,7 @@ static MIB_TCP_STATE get_tcp_socket_state( int fd )
+@@ -4237,6 +4250,7 @@ static MIB_TCP_STATE get_tcp_socket_state( int fd )
  
      if (debug_level)
          fprintf( stderr, "getsockopt TCP_INFO failed: %s\n", strerror( errno ) );
@@ -767,7 +767,7 @@ index f800c0f7..ad509c18 100644
 2.47.3
 
 
-From 5f90acee967f5db3d0d9c000d74a6c92d9cc600d Mon Sep 17 00:00:00 2001
+From aa9a21b7b928f65e3b32fd927c799c1be4580407 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 19 Jul 2026 22:04:22 +1000
 Subject: [PATCH 02/31] Run static initializers in Winelib modules on Haiku
@@ -884,7 +884,7 @@ index 88d00d1f..f4ab87b1 100644
 2.47.3
 
 
-From e0ff7fadd48e62ed56cdfdcbc55e61ae15319170 Mon Sep 17 00:00:00 2001
+From b0681bafe6c68cb3c541710cb4d56889b67be9d1 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 20 Jul 2026 17:47:27 +1000
 Subject: [PATCH 03/31] loader: find the loader path via find_path() on Haiku
@@ -933,7 +933,7 @@ index 71ba308c..e959a762 100644
 2.47.3
 
 
-From 0a780978869ffda748f005dc51be5c69a6ad2f45 Mon Sep 17 00:00:00 2001
+From ee8ae61d5a921adb465bef306a5b46468f123e91 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 27 Jul 2026 01:36:07 +1000
 Subject: [PATCH 04/31] dxgi: Wait for a refresh interval in
@@ -1016,7 +1016,7 @@ index e828ed0d..9690dee6 100644
 2.47.3
 
 
-From 3aa35a76a63d8a2dc5c6107aaf41a20d5b273524 Mon Sep 17 00:00:00 2001
+From 9788232e1b418410a0b7627e1c1611c15eabb43c Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:24 +1000
 Subject: [PATCH 05/31] sechost: Report no failure actions in
@@ -1081,7 +1081,7 @@ index f05fd2d7..20a7fb17 100644
 2.47.3
 
 
-From a23d42610277335dcdf1d9cffbea748830afc5fa Mon Sep 17 00:00:00 2001
+From d242ae8573ba185861e1156afb92da3f8d1bdc90 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:45 +1000
 Subject: [PATCH 06/31] msiexec, rundll32: Declare Windows 10 compatibility in
@@ -1192,7 +1192,7 @@ index 00000000..07b215a1
 2.47.3
 
 
-From b4cf5ec87a1b18b8aba91968381f9dcd3fdf9424 Mon Sep 17 00:00:00 2001
+From f52d10d32ac5a0ead4e8d0c607f8b6885ceba1a2 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 10:50:10 +1000
 Subject: [PATCH 07/31] server: Detach asyncs from a queue before terminating
@@ -1259,7 +1259,7 @@ index ae51b2f7..691b7984 100644
 2.47.3
 
 
-From 61bf4b72fed1b0801f4d64ee64e183d8b69d5629 Mon Sep 17 00:00:00 2001
+From fd598bbba47f7faabdf708d897f8956a2a8d1c96 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:03:38 +1000
 Subject: [PATCH 08/31] ntdll, server: Deliver signals to specific threads on
@@ -1280,7 +1280,7 @@ errno.
  2 files changed, 20 insertions(+)
 
 diff --git a/dlls/ntdll/unix/server.c b/dlls/ntdll/unix/server.c
-index d626ad11..cc7a52aa 100644
+index 6cc9fbde..f5a01d07 100644
 --- a/dlls/ntdll/unix/server.c
 +++ b/dlls/ntdll/unix/server.c
 @@ -71,6 +71,7 @@
@@ -1339,7 +1339,7 @@ index 2e6d93b7..bda79d71 100644
 2.47.3
 
 
-From 136d0ecf844c93726a6f0bffe485934231ba2ef9 Mon Sep 17 00:00:00 2001
+From c76cd75502395286cacb66cb903df91c09718930 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:12:19 +1000
 Subject: [PATCH 09/31] winegcc: Do not link with -ldl on Haiku.
@@ -1370,7 +1370,7 @@ index ad509c18..eb83446b 100644
 2.47.3
 
 
-From ba574d59b59df794dc7b7848b2461fe5ebb91afb Mon Sep 17 00:00:00 2001
+From dc1e08cbb70b1a4e6510715307047a9ee259db2a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
 Subject: [PATCH 10/31] ntdll: Support WoW64 (32-bit code) on Haiku.
@@ -1688,7 +1688,7 @@ index 34dddd5f..ce7401da 100644
  # endif
                     "1:\n\t"
 diff --git a/dlls/ntdll/unix/system.c b/dlls/ntdll/unix/system.c
-index 7ecb8b4c..6fc66d4a 100644
+index 0e2e8ce3..229ebdd3 100644
 --- a/dlls/ntdll/unix/system.c
 +++ b/dlls/ntdll/unix/system.c
 @@ -590,6 +590,8 @@ void init_shared_data_cpuinfo( KUSER_SHARED_DATA *data )
@@ -1704,7 +1704,7 @@ index 7ecb8b4c..6fc66d4a 100644
 2.47.3
 
 
-From c6faf72c9bdf0b272fd5ee21e0a11d387520247b Mon Sep 17 00:00:00 2001
+From f2de1507e6711980f6dc11f5564a3a0c68173cce Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
 Subject: [PATCH 11/31] ntdll, server: Use the xattr functions from libgnu on
@@ -1731,7 +1731,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  5 files changed, 4 insertions(+), 8 deletions(-)
 
 diff --git a/configure.ac b/configure.ac
-index 91225fd0..a13b0c94 100644
+index afcdd85a..4f6325a6 100644
 --- a/configure.ac
 +++ b/configure.ac
 @@ -948,6 +948,8 @@ then
@@ -1757,10 +1757,10 @@ index 4c43b771..471a7f3e 100644
  EXTRADLLFLAGS = -nodefaultlibs
  i386_EXTRADLLFLAGS = -Wl,--image-base,0x7bc00000
 diff --git a/dlls/ntdll/unix/file.c b/dlls/ntdll/unix/file.c
-index 5bd392ae..66933910 100644
+index 2b32bf65..fd19f815 100644
 --- a/dlls/ntdll/unix/file.c
 +++ b/dlls/ntdll/unix/file.c
-@@ -165,11 +165,6 @@ typedef struct
+@@ -166,11 +166,6 @@ typedef struct
  
  #endif  /* linux */
  
@@ -1785,7 +1785,7 @@ index 0dd53951..e6cd264a 100644
  
  unicode_EXTRADEFS = -DBINDIR="\"${bindir}\"" -DDATADIR="\"${datadir}\""
 diff --git a/server/fd.c b/server/fd.c
-index fa51e21f..4e275a5c 100644
+index 5edd2e59..aa52b9fb 100644
 --- a/server/fd.c
 +++ b/server/fd.c
 @@ -88,7 +88,6 @@
@@ -1800,7 +1800,7 @@ index fa51e21f..4e275a5c 100644
 2.47.3
 
 
-From f5e55b4b6d2b3698949569ef97e4bd19a8abaf96 Mon Sep 17 00:00:00 2001
+From 7c00cac47761ffa9b850c5d48c9c2badcb6f936d Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 16 Oct 2026 14:27:35 +1000
 Subject: [PATCH 12/31] ntdll, server: Support hardware breakpoints on Haiku.
@@ -2059,7 +2059,7 @@ index ce7401da..aea370ff 100644
      ctx = (CONTEXT *)((ULONG_PTR)context.Rsp & ~15) - 1;
      *ctx = context;
 diff --git a/server/thread.c b/server/thread.c
-index bb9728f6..4522128d 100644
+index 986cf5d2..68820271 100644
 --- a/server/thread.c
 +++ b/server/thread.c
 @@ -123,7 +123,13 @@ struct context
@@ -2080,7 +2080,7 @@ index bb9728f6..4522128d 100644
 2.47.3
 
 
-From f63f42d8e689a5168f742bb308dc921c53ba268c Mon Sep 17 00:00:00 2001
+From c9334f312d1a3e240cefc43086b5690bc5e19419 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
 Subject: [PATCH 13/31] winerenku.drv: Add a native RenkuOS (Be API) graphics
@@ -2170,7 +2170,7 @@ does not return, so that thread freezes silently.
  create mode 100644 dlls/winerenku.drv/window.c
 
 diff --git a/configure.ac b/configure.ac
-index a13b0c94..83439778 100644
+index 4f6325a6..417834c8 100644
 --- a/configure.ac
 +++ b/configure.ac
 @@ -54,6 +54,7 @@ AC_ARG_WITH(pcap,      AS_HELP_STRING([--without-pcap],[do not use the Packet Ca
@@ -2206,7 +2206,7 @@ index a13b0c94..83439778 100644
  dnl **** Check for OpenCL ****
  if test "x$with_opencl" != "xno"
  then
-@@ -3339,6 +3358,7 @@ WINE_CONFIG_MAKEFILE(dlls/wineoss.drv)
+@@ -3341,6 +3360,7 @@ WINE_CONFIG_MAKEFILE(dlls/wineoss.drv)
  WINE_CONFIG_MAKEFILE(dlls/wineps.drv)
  WINE_CONFIG_MAKEFILE(dlls/wineps16.drv16)
  WINE_CONFIG_MAKEFILE(dlls/winepulse.drv)
@@ -3765,7 +3765,7 @@ index 00000000..8e499aee
 2.47.3
 
 
-From d28bb83df7be9a1cfc7f7cf16697249d1bffc677 Mon Sep 17 00:00:00 2001
+From 3625c72aa7428ef97d8febc9904977009732512e Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
 Subject: [PATCH 14/31] explorer: Try the RenkuOS driver first.
@@ -3804,7 +3804,7 @@ index ce70c5dd..f0956929 100644
 2.47.3
 
 
-From 7d1b850355e7cf772b3186a7d1d43d30c4a1cfd9 Mon Sep 17 00:00:00 2001
+From 9b26bf7c1454d0f1926f0d9689ca295ef5ff5ff7 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 11:21:19 +1000
 Subject: [PATCH 15/31] winerenku.drv: Keyboard and mouse input, activation,
@@ -5311,7 +5311,7 @@ index 8e499aee..e7305319 100644
 2.47.3
 
 
-From b0c4f3db8cd6e2bf26975cd55ed8ba2d408e50d0 Mon Sep 17 00:00:00 2001
+From d15af40b6e2069095559ae9ee1cfdeda7efdfe5a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 12:48:32 +1000
 Subject: [PATCH 16/31] winerenku.drv: Keyboard layout from the RenkuOS keymap.
@@ -6038,7 +6038,7 @@ index 665f3048..3176d6b1 100644
 2.47.3
 
 
-From 3616ef07dfa97f25cf192b6b990f3e5d5ae4ff83 Mon Sep 17 00:00:00 2001
+From 2b4fec2645c91dc2183077a73cd4d47b170e06c4 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 18:48:25 +1000
 Subject: [PATCH 17/31] winerenku.drv: Text clipboard, both ways, with
@@ -6529,7 +6529,7 @@ index 3176d6b1..fc428255 100644
 2.47.3
 
 
-From ef6cf670dada548ece2253b726e24ed89483ceda Mon Sep 17 00:00:00 2001
+From 6f9d306358c0bc79dfecdb4a5d4a158111f5f66c Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 19:52:17 +1000
 Subject: [PATCH 18/31] winerenku.drv: OpenGL through EGL.
@@ -6654,7 +6654,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 dlls/winerenku.drv/opengl.c
 
 diff --git a/configure.ac b/configure.ac
-index 83439778..f3601dd9 100644
+index 417834c8..0a5af197 100644
 --- a/configure.ac
 +++ b/configure.ac
 @@ -1504,6 +1504,10 @@ case $host_os in
@@ -7729,7 +7729,7 @@ index e7305319..c1b9a0b2 100644
 2.47.3
 
 
-From f4c5ee74ffb7bb3be7222d7829dbeae58ee05ba1 Mon Sep 17 00:00:00 2001
+From 8d0eadbabeb668ced37afdc5da5737477efd6233 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 12 Nov 2026 12:36:22 +1000
 Subject: [PATCH 19/31] winerenku.drv: Show a window in a view of another
@@ -8938,7 +8938,7 @@ index c1b9a0b2..fc986d6b 100644
 2.47.3
 
 
-From da567cf88d66d17d1ab6d7d304d2dd774c3979f6 Mon Sep 17 00:00:00 2001
+From 8bedc357b3ecebee12b5626a461dea7f79f4b78e Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:18 +1000
 Subject: [PATCH 20/31] winemediakit.drv: Add a Media Kit audio driver
@@ -9013,7 +9013,7 @@ GetMixFormat; a running stream keeps its player).
  create mode 100644 dlls/winemediakit.drv/mediakit.c
 
 diff --git a/configure.ac b/configure.ac
-index f3601dd9..d516f335 100644
+index 0a5af197..1431de09 100644
 --- a/configure.ac
 +++ b/configure.ac
 @@ -44,6 +44,7 @@ AC_ARG_WITH(gstreamer, AS_HELP_STRING([--without-gstreamer],[do not use GStreame
@@ -9056,7 +9056,7 @@ index f3601dd9..d516f335 100644
  then
      WINE_WARNING([No sound system was found. Windows applications will be silent.])
  fi
-@@ -3358,6 +3370,7 @@ WINE_CONFIG_MAKEFILE(dlls/winegstreamer)
+@@ -3360,6 +3372,7 @@ WINE_CONFIG_MAKEFILE(dlls/winegstreamer)
  WINE_CONFIG_MAKEFILE(dlls/winehid.sys)
  WINE_CONFIG_MAKEFILE(dlls/winemac.drv)
  WINE_CONFIG_MAKEFILE(dlls/winemapi)
@@ -11107,7 +11107,7 @@ index 00000000..dcb6d8f1
 2.47.3
 
 
-From 4cad82bee4a515f339627ffad965e13bfd969e5e Mon Sep 17 00:00:00 2001
+From 7e0773a17b48c69bef5c4ff586240cfe116c3668 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 11:21:13 +1000
 Subject: [PATCH 21/31] winemediakit.drv: Capture through BMediaRecorder.
@@ -12064,7 +12064,7 @@ index dcb6d8f1..914f065d 100644
 2.47.3
 
 
-From edba79c0cf502f4fb15b1b990ba6fec70dc14601 Mon Sep 17 00:00:00 2001
+From fd03f4db47be0faca881adb677dc2f12b260f9c6 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:25 +1000
 Subject: [PATCH 22/31] mmdevapi: Try the Media Kit driver first.
@@ -12111,7 +12111,7 @@ index 70eace86..e3bf759e 100644
 2.47.3
 
 
-From 186c6627e029bb109d17fdc1abf7c5d56d086aa7 Mon Sep 17 00:00:00 2001
+From 963596defda31d2e314dd7c756f353336a0306dc Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 14:57:02 +1000
 Subject: [PATCH 23/31] winemediakit.drv: Lower the latency of shared streams.
@@ -12483,7 +12483,7 @@ index 914f065d..7ef59d2f 100644
 2.47.3
 
 
-From 38863ffbef0d942443b7a4a9a3e75cfc51cb6126 Mon Sep 17 00:00:00 2001
+From 25025bc822e0566da95f78485deeaaf12c835ea5 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
 Subject: [PATCH 24/31] winemediakit.drv: Play exclusive streams straight to
@@ -13086,7 +13086,7 @@ index 7ef59d2f..503ca24a 100644
 2.47.3
 
 
-From 15f07371128b49d4630a5ba7d12cfb4647506d34 Mon Sep 17 00:00:00 2001
+From ea2725e15f83a865417f1066a2e0004b26a696f6 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
 Subject: [PATCH 25/31] mmdevapi: Let winemediakit.drv take event-driven
@@ -13135,7 +13135,7 @@ index e22dae1b..e5b5fe4c 100644
 2.47.3
 
 
-From 7bb1eaa354eabb14710437d063c9e3f96310b7b9 Mon Sep 17 00:00:00 2001
+From c2e5d0d52ee5d6021a80698b44b658e19e0a7812 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 16:50:38 +1000
 Subject: [PATCH 26/31] winemediakit.drv: Let an exclusive stream have fewer
@@ -13289,7 +13289,7 @@ index 503ca24a..48466c03 100644
 2.47.3
 
 
-From aba72358084cf81df246c587fbdc0a315eff088a Mon Sep 17 00:00:00 2001
+From 090a2b41725094f8479c2943c9a00c55f5f14648 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
 Subject: [PATCH 27/31] server: Set thread priorities on Haiku.
@@ -13406,7 +13406,7 @@ index 00000000..cc67dd98
 +
 +#endif /* __HAIKU__ */
 diff --git a/server/thread.c b/server/thread.c
-index 4522128d..1ff16ca4 100644
+index 68820271..ddae9943 100644
 --- a/server/thread.c
 +++ b/server/thread.c
 @@ -335,6 +335,31 @@ static void apply_thread_priority( struct thread *thread )
@@ -13445,7 +13445,7 @@ index 4522128d..1ff16ca4 100644
 2.47.3
 
 
-From 39c846c96607a7072eb0e1610eb264ff24931096 Mon Sep 17 00:00:00 2001
+From e7ce925ecd32f5dfb75dae5de1ba619acd9aa3d2 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
 Subject: [PATCH 28/31] avrt: Give MMCSS audio tasks a real-time priority on
@@ -13772,7 +13772,7 @@ index 00000000..20e14bf6
 2.47.3
 
 
-From de6e43dec1ca221f48c9cc3946080308d02ade1b Mon Sep 17 00:00:00 2001
+From c123581a8781766fe00413fe1e962e0786a56a02 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
 Subject: [PATCH 29/31] winemediakit.drv: Run the event thread in the real-time
@@ -13844,7 +13844,7 @@ index 48466c03..946aa068 100644
 2.47.3
 
 
-From 589fed7e141468c40777f287e38aac9471dffb09 Mon Sep 17 00:00:00 2001
+From 56f020947f9d94e36295f84276e3ab48eb037d5a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 18:46:45 +1000
 Subject: [PATCH 30/31] winemediakit.drv: Fix exclusive streams whose period is
@@ -14091,7 +14091,7 @@ index 946aa068..0a018c01 100644
 2.47.3
 
 
-From 7f19eba636f804e81279c9b1b6b880450dffd27c Mon Sep 17 00:00:00 2001
+From 3b2480ad691e0bf9f9dc29b6b092697b1d1641cd Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 09:39:54 +1000
 Subject: [PATCH 31/31] winemediakit.drv: Keep exclusive events in the card's

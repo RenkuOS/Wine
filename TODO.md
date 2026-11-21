@@ -4,7 +4,7 @@ What could be done to improve the port, grouped by area, most useful first withi
 Each item says why it matters, and where the work goes when that is known. Items marked
 **check** describe a gap that hasn't been confirmed yet. Look before starting on one of those.
 
-State as of 2026-11-21: Wine 11.21, REVISION 16, 64-bit Windows programs only. Facts about
+State as of 2026-11-21: Wine 11.22, REVISION 1, 64-bit Windows programs only. Facts about
 the build come from that build's `config.h`, its `config.log`, and the libraries its unix
 modules link (`objdump -p`).
 
