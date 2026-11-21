@@ -78,9 +78,15 @@ Sources of truth:
 Verified with evidence (`docs/NATIVE-DRIVER-PLAN.md`, `docs/probes/`).
 Do not re-derive or contradict them without new evidence.
 
-- Mesa on this platform has no DRI swrast and no Wayland EGL platform: `eglInitialize` fails.
-  OSMesa gives headless desktop GL 4.5 compatibility (llvmpipe), pure software.
+- Mesa 22.0.5, which RenkuOS ships, has no DRI swrast and no Wayland EGL platform:
+  `eglInitialize` fails. Mesa 26.3.1 built for RenkuOS (not in its repositories yet) gives a
+  surfaceless EGL display with desktop GL 4.6 compatibility on llvmpipe, which draws
+  (`docs/VULKAN-PLAN.md` §2.1). Neither has a Wayland EGL platform.
+  On 22.0.5, OSMesa gives headless desktop GL 4.5 compatibility (llvmpipe), pure software.
+  Mesa removed OSMesa in 25.1.
 - The Vulkan loader exposes no surface extensions, so there is no WSI and no DXVK.
+  lavapipe 26.3.1 has every feature DXVK and vkd3d-proton ask of a driver, but no
+  `VK_KHR_swapchain`.
 - `PFD_TYPE_RGBA` is 0 and is not the WGL pixel-type enum; use `WGL_TYPE_RGBA_ARB`.
 - Cross-team BView embedding does not exist, and Wayland cannot position a plug-in window.
   Never propose XEmbed-style reparenting.

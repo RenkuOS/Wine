@@ -1,5 +1,6 @@
 #include <vulkan/vulkan.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 int main(void){
     uint32_t n=0; vkEnumerateInstanceExtensionProperties(NULL,&n,NULL);

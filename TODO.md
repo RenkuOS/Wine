@@ -75,9 +75,12 @@ Planned in [docs/VULKAN-PLAN.md](docs/VULKAN-PLAN.md), written against Mesa 26.3
 1.4.369, DXVK v3.1.1 and vkd3d-proton v3.1.
 
 - [ ] **Current Mesa and Vulkan on RenkuOS.** RenkuOS has Mesa 22.0.5 and no Vulkan driver
-  installed. Mesa removed OSMesa in 25.1, so moving to a current Mesa means patch 19's
-  software GL moves to win32u's EGL surfaceless path. Mesa's EGL driver for RenkuOS supports that
-  path (plan §3.4).
+  installed. Mesa 26.3.1, libglvnd 1.7.0 and Vulkan 1.4.369 are built for RenkuOS and
+  probed (plan §2.1, §5 A): lavapipe runs and meets DXVK's and vkd3d-proton's driver
+  requirements, and surfaceless EGL gives desktop GL 4.6. Still to do: get them into
+  RenkuOS's repositories, and check native `BGLView` programs on the new libGL. Mesa
+  removed OSMesa in 25.1, so before this port is built against a current Mesa, patch 19's
+  software GL moves to win32u's EGL surfaceless path (plan §3.4, §5 D).
 - [ ] **Vulkan presentation, so DXVK and vkd3d-proton can work.** Mesa has no Vulkan window
   system for RenkuOS, so lavapipe offers no `VK_KHR_swapchain`, and DXVK requires it. The plan:
   - a RenkuOS surface extension, `VK_RENKU_surface`, registered with Khronos;

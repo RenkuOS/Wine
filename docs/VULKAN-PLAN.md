@@ -50,11 +50,37 @@ Probed on the build VM, 2026-11-21, hrev60072+959, with `probes/vkenum.c` and
   `VK_LUNARG_direct_driver_loading`. There is no surface extension of any kind.
 - **lavapipe exists only in the old release.** The repository offers `mesa_lavapipe`
   22.0.5-3. It could not be installed in the VM, which failed to download from any
-  repository ("Operation not supported"), so it has not been run.
+  repository ("Operation not supported"), so it has not been run. The cause: that RenkuOS
+  build (nightly 91, hrev60072+959) was built without OpenSSL. Its `libbnetapi.so` links
+  neither libssl nor libcrypto, so its TLS socket is the stub that returns `B_UNSUPPORTED`
+  (`src/kits/network/libnetapi/Jamfile:22`, `SecureSocket.cpp`), and every HTTPS request
+  fails. Plain HTTP worked. Nightly 94 (hrev60072+1108) links both, and pkgman works on it.
 - **HaikuPorts has a Mesa 25.3.6 recipe** that builds EGL (glvnd) and lavapipe with
   `-Dplatforms=haiku -Dvulkan-drivers=swrast`. Its patchset has two patches: renderdoc's
   Haiku platform, and the EGL Haiku build. Neither adds Vulkan presentation. The
   repository still serves 22.0.5.
+
+### 2.1 After step A
+
+Mesa 26.3.1, libglvnd 1.7.0 and Vulkan-Loader and Vulkan-Headers 1.4.369, built for RenkuOS
+(step A, §5) and installed in the build VM. Probed 2026-11-21 on hrev60072+1108:
+
+- **lavapipe runs.** `probes/vkenum.c`: one device, `llvmpipe (LLVM 21.1.8, 256 bits)`,
+  Vulkan 1.4.363, type 4 (CPU).
+- **It has everything DXVK v3.1.1 and vkd3d-proton v3.1 ask of a driver.**
+  `probes/vkdevice.c` checks each feature and extension DXVK marks as required, and
+  vkd3d-proton's list: all 63 pass. The update-after-bind limits are 1,015,808 per set for
+  samplers, sampled images, storage images and storage buffers, and 2^32 - 1 in all pools.
+  The three extensions vkd3d-proton recommends are there too. That settles §3.3's check.
+- **There is still no swapchain.** `VK_KHR_swapchain` is absent from lavapipe's 173 device
+  extensions, and `probes/vkext.c` finds no surface extension among the instance's nine.
+  This is §3.1's gap, unchanged, and steps B and C close it.
+- **Surfaceless EGL works.** `probes/eglprobe.c`, three runs out of three: a surfaceless
+  display (`EGL_MESA_platform_surfaceless`) initializes (EGL 1.4, `Mesa Project`), a
+  desktop GL context is made current with no surface, and it reports
+  `4.6 (Compatibility Profile) Mesa 26.3.1` on llvmpipe. A framebuffer object cleared to
+  green reads back `00ff00ff`. On Mesa 22.0.5, `eglInitialize` failed. There is no GLES
+  config.
 
 ## 3. What is missing, read from the sources
 
@@ -155,8 +181,11 @@ extension should be registered.**
   - That EGL driver knows only the software winsys; there is no Zink in `hgl` or
     `winsys/sw/hgl`. Hardware OpenGL through Zink on a Vulkan GPU driver is new Mesa
     work.
+- Surfaceless desktop GL works on Mesa 26.3.1 and draws (§2.1).
 - **check:** whether win32u's EGL path, with winerenku.drv presenting the pbuffer, passes
   the GL gates of NATIVE-DRIVER-PLAN.md §6 on Mesa 26.3.1.
+- **check:** whether win32u's EGL setup still hangs explorer. It did with Mesa 22.0.5, which
+  is why this port builds `--without-opengl` (README, REVISION 2).
 
 ## 4. Design
 
@@ -216,8 +245,21 @@ E change this port.
 
 - **A. Current Mesa and Vulkan on RenkuOS:** Mesa 26.3.1 built with `-Dplatforms=haiku
   -Degl=enabled -Dvulkan-drivers=swrast`, and Vulkan-Loader and Vulkan-Headers 1.4.369.
-  **check**: what depends on Mesa 22.0.5 today (BGLView programs, GLInfo, the demos, and
-  this port's `libOSMesa` requirement).
+  **Built and probed 2026-11-21** (§2.1). The recipes are HaikuPorts' current ones, moved
+  to these releases:
+  - Mesa 26.3.1 carries one of the 25.3.6 recipe's two patches; the other is upstream now.
+    It no longer claims `lib:libglapi`, which Mesa stopped building as a shared library in
+    25.1.
+  - The loader's four HaikuPorts patches apply to 1.4.369 after upstream reformatted the
+    loader.
+  - libglvnd 1.7.0 needs one new patch. Its `src/HGL/GLView.cpp` (the `BGLView` kit) uses
+    `PTHREAD_RECURSIVE_MUTEX_INITIALIZER`, which Haiku renamed to `..._NP` in March 2026
+    and RenkuOS inherited.
+
+  On the VM, installing Mesa 26 needed only two removals: `mesa_swpipe` (Mesa 22's renderer,
+  which `mesa_eglvnd` replaces) and this port's package, which requires `libosmesa`.
+  **check**: `BGLView` programs (GLInfo, GLTeapot) on the new libGL. They need someone to
+  look at the screen.
 - **B. `VK_RENKU_surface`:** the vendor tag and extension registered with Khronos, then
   the loader and headers patch.
 - **C. `wsi_common_renku.cpp`**, plus the platform line in lavapipe, then in RADV, ANV and

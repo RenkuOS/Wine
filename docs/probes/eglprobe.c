@@ -1,9 +1,10 @@
-/* eglprobe.c — can Haiku's EGL give a *desktop-GL* context with no window?
+/* eglprobe.c — can EGL on RenkuOS give a *desktop-GL* context with no window?
  *
  * Path B for winewayland.drv D3D editors hinges on: (1) a surfaceless EGL
  * display, (2) binding EGL_OPENGL_API (desktop GL — wined3d needs it, not
  * GLES), (3) a high-enough GL version, (4) actually making a context current
- * with no on-screen surface (EGL_KHR_surfaceless_context or a pbuffer).
+ * with no on-screen surface (EGL_KHR_surfaceless_context or a pbuffer),
+ * (5) drawing with it: an FBO cleared to green and read back.
  *
  * cc eglprobe.c -o eglprobe -lEGL -lGL
  */
@@ -24,6 +25,38 @@ static const char *S(const GLubyte *s){ return s ? (const char*)s : "(null)"; }
 static int has(const char *exts, const char *e){
     if(!exts) return 0;
     return strstr(exts, e) != NULL;
+}
+
+/* Draw with no window: clear a framebuffer object to a colour, read a pixel back. */
+static int render_check(void){
+    PFNGLGENFRAMEBUFFERSPROC genFb = (PFNGLGENFRAMEBUFFERSPROC)eglGetProcAddress("glGenFramebuffers");
+    PFNGLBINDFRAMEBUFFERPROC bindFb = (PFNGLBINDFRAMEBUFFERPROC)eglGetProcAddress("glBindFramebuffer");
+    PFNGLGENRENDERBUFFERSPROC genRb = (PFNGLGENRENDERBUFFERSPROC)eglGetProcAddress("glGenRenderbuffers");
+    PFNGLBINDRENDERBUFFERPROC bindRb = (PFNGLBINDRENDERBUFFERPROC)eglGetProcAddress("glBindRenderbuffer");
+    PFNGLRENDERBUFFERSTORAGEPROC rbStorage = (PFNGLRENDERBUFFERSTORAGEPROC)eglGetProcAddress("glRenderbufferStorage");
+    PFNGLFRAMEBUFFERRENDERBUFFERPROC fbRb = (PFNGLFRAMEBUFFERRENDERBUFFERPROC)eglGetProcAddress("glFramebufferRenderbuffer");
+    PFNGLCHECKFRAMEBUFFERSTATUSPROC fbStatus = (PFNGLCHECKFRAMEBUFFERSTATUSPROC)eglGetProcAddress("glCheckFramebufferStatus");
+    if(!genFb||!bindFb||!genRb||!bindRb||!rbStorage||!fbRb||!fbStatus){
+        printf("  render: framebuffer entry points missing\n"); return 0;
+    }
+    GLuint fb, rb;
+    genFb(1,&fb); bindFb(GL_FRAMEBUFFER, fb);
+    genRb(1,&rb); bindRb(GL_RENDERBUFFER, rb);
+    rbStorage(GL_RENDERBUFFER, GL_RGBA8, 16, 16);
+    fbRb(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rb);
+    if(fbStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE){
+        printf("  render: framebuffer incomplete\n"); return 0;
+    }
+    glViewport(0,0,16,16);
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    unsigned char px[4]={0};
+    glReadPixels(8,8,1,1,GL_RGBA,GL_UNSIGNED_BYTE,px);
+    int ok = px[0]==0 && px[1]==255 && px[2]==0 && px[3]==255;
+    printf("  render: cleared to green, read back %02x%02x%02x%02x: %s\n",
+        px[0],px[1],px[2],px[3], ok?"PASS":"FAIL");
+    bindFb(GL_FRAMEBUFFER, 0);
+    return ok;
 }
 
 static int try_api(EGLDisplay dpy, const char *client_exts, EGLenum api, const char *apiname){
@@ -90,10 +123,11 @@ static int try_api(EGLDisplay dpy, const char *client_exts, EGLenum api, const c
     printf("  GL_RENDERER : %s\n", S(glGetString(GL_RENDERER)));
     printf("  GL_VENDOR   : %s\n", S(glGetString(GL_VENDOR)));
     printf("  GLSL        : %s\n", S(glGetString(GL_SHADING_LANGUAGE_VERSION)));
+    int drew = render_check();
 
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglDestroyContext(dpy, ctx);
-    return 1;
+    return drew;
 }
 
 int main(void){
