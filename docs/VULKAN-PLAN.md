@@ -138,8 +138,9 @@ Mesa 26.3.1, libglvnd 1.7.0 and Vulkan-Loader and Vulkan-Headers 1.4.369, built 
 
 So one surface extension touches four projects: Vulkan-Headers, Vulkan-Loader, Mesa and
 Wine. Registered with Khronos, it reaches all four through their normal updates. Kept
-local, every one of them carries a patch, including Wine's generated files. **The
-extension should be registered.**
+local, every one of them carries a patch, including Wine's generated files. **For now it is
+kept local** (decided 2026-11-22); whether to register it is RenkuOS's decision. §3.5 has
+the process and what keeping it local costs.
 
 ### 3.3 What DXVK and vkd3d-proton need, and lavapipe 26.3.1 has
 
@@ -217,20 +218,63 @@ extension should be registered.**
     20/20. A window surface still reports 0x0 to `eglQuerySurface` (nothing in Wine reads
     it), and there is one config, without multisampling.
 
+### 3.5 Registering the extension with Khronos, or keeping it local
+
+Read from Vulkan-Docs (`style/extensions.adoc`, *Registering an Author ID With Khronos* and
+*Registering Extensions and Layers*, at the Vulkan 1.4.369 spec update, 2026-11-20):
+
+- **Membership is not needed.** "Vulkan allows non-Khronos developers to extend and modify
+  the API via layers and extensions in the same manner as Khronos members. However,
+  extensions must still be registered with Khronos." Non-members do it on GitHub, with
+  merge requests against `xml/vk.xml` in the default branch of
+  [KhronosGroup/Vulkan-Docs](https://github.com/KhronosGroup/Vulkan-Docs).
+- **1. An author ID.** One merge request adds a `<tag>` with `name` (the ID, here `RENKU`),
+  `author` (the project's formal name) and `contact`. It is reserved once the merge is
+  accepted. Khronos may decline an ID that is not asked for in good faith, or that belongs
+  to another project. Neither `RENKU` nor `HAIKU` is a tag in `vk.xml` now. OS projects
+  have tags of their own: `QNX` (BlackBerry Limited), `OHOS` (Huawei), `FUCHSIA` (Google
+  LLC), and `MESA` (the Mesa project).
+- **2. An extension number.** A second merge request adds an `<extension>` at the end of
+  `vk.xml` with the name (`VK_RENKU_surface`), the next unused number (the highest number
+  in use is 733), the author and `supported="disabled"`. Only the number is reserved; no
+  specification is published yet.
+- **3. Publishing.** Later merge requests add the extension's interfaces to `vk.xml`, its
+  text to the specification, and change it to `supported="vulkan"`. For a surface, the
+  platform needs its own `<platform>` entry too (as `screen` and `ohos` have, `vk.xml`
+  lines 37-38). From the next spec update on, Vulkan-Headers carries it.
+- The loader still has to be taught the platform, upstream in Vulkan-Loader, as it was for
+  QNX Screen (§3.2). Registration makes that a normal upstream change, not a RenkuOS patch.
+
+**Kept local** (the choice for now), the extension lives in RenkuOS patches to
+Vulkan-Headers (`vk.xml` and the generated headers), Vulkan-Loader, Mesa and Wine's
+winevulkan (`make_vulkan` and its generated files), each rebased at every update. Its name
+and number are not reserved:
+- `RENKU` could later be registered by someone else, or Khronos could decline it.
+- **The extension number fixes its enum values**: a structure type is
+  1000000000 + (number - 1) x 1000 + offset (`enum_offset` in `style/extensions.adoc`).
+  A number chosen locally will one day be
+  assigned to another extension. From then on the two collide in the headers, and the
+  local patch must take a new number, which changes the binary interface for every
+  program built against the old one.
+- Step 2 alone is a middle way: it reserves the tag and the number and publishes nothing,
+  so the code can stay local with values that will never collide.
+
 ## 4. Design
 
 **Naming rule:** everything new is named for RenkuOS now. Only the build switch keeps the
 inherited name, until RenkuOS's toolchain has an identity of its own (below).
 
 1. **A RenkuOS surface extension, `VK_RENKU_surface`**, on a `renku` platform
-   (`VK_USE_PLATFORM_RENKU`), registered with Khronos under a `RENKU` vendor tag.
+   (`VK_USE_PLATFORM_RENKU`), with the author ID `RENKU`. It is kept local for now; it can
+   be registered with Khronos later (§3.5).
    - **Precedent:** OS projects register a tag and name their surface after it:
      `VK_QNX_screen_surface` (tag `QNX`, platform `screen`) and `VK_OHOS_surface` (tag
      `OHOS`, platform `ohos`) in `vk.xml` v1.4.369.
    - Its create-info names a `BView`, the way `VK_EXT_metal_surface` names a `CAMetalLayer`.
    - **check**: the exact struct; the `BView` or `BWindow` choice; and how a present from a
      render thread locks the window's looper.
-   - **check**: Khronos' process for a new vendor tag, and who registers it for RenkuOS.
+   - Kept local for now: the registration process, and what local costs, are in §3.5.
+     Who registers it for RenkuOS, if anyone, is RenkuOS's decision.
 2. **A RenkuOS back end in Mesa**, `src/vulkan/wsi/wsi_common_renku.cpp`.
    - It uses the Be API and Mesa's common WSI code only, and nothing from the inherited
      OpenGL side (`hgl`, the EGL driver), so it can move to another build switch with a
@@ -289,8 +333,9 @@ E change this port.
   On the VM, installing Mesa 26 needed only two removals: `mesa_swpipe` (Mesa 22's renderer,
   which `mesa_eglvnd` replaces) and this port's package, which requires `libosmesa`.
   `BGLView` programs work on the new libGL (§2.1).
-- **B. `VK_RENKU_surface`:** the vendor tag and extension registered with Khronos, then
-  the loader and headers patch.
+- **B. `VK_RENKU_surface`:** the extension, kept local for now, as patches to
+  Vulkan-Headers and Vulkan-Loader. Registering its author ID and number with Khronos
+  (§3.5) is RenkuOS's decision; until then its extension number is provisional.
 - **C. `wsi_common_renku.cpp`**, plus the platform line in lavapipe, then in RADV, ANV and
   NVK. Test with a native vkcube on lavapipe.
 - **D. Wine OpenGL on EGL:** patch 18 (19 before REVISION 16 dropped a patch) moves from
