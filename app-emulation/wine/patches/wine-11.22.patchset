@@ -1,7 +1,7 @@
 From 85414a2f498d60e65a1bd1dfdfda3a6bd2a27a1c Mon Sep 17 00:00:00 2001
 From: X512 <danger_mail@list.ru>
 Date: Sun, 3 May 2026 11:49:20 +0200
-Subject: [PATCH 01/31] 11.8 patches
+Subject: [PATCH 01/32] 11.8 patches
 
 [rations: rebased onto wine-11.19. system.c: kept upstream's new <assert.h> include alongside the Haiku OS.h block. signal_x86_64.c: dropped the comment-only //#ifndef/#endif pair around usr1_handler, which upstream rewrote (new !data->teb branch); no functional change. thread.c: also renamed spawn_thread around the OS.h include, since 11.19 adds a static spawn_thread() that clashes with Haiku's.]
 
@@ -770,7 +770,7 @@ index f800c0f7..ad509c18 100644
 From aa9a21b7b928f65e3b32fd927c799c1be4580407 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 19 Jul 2026 22:04:22 +1000
-Subject: [PATCH 02/31] Run static initializers in Winelib modules on Haiku
+Subject: [PATCH 02/32] Run static initializers in Winelib modules on Haiku
 
 Haikus libroot has neither dladdr1() nor dlinfo(), so __wine_init_so_dll()
 compiled to an empty function and no static constructor in any Winelib module
@@ -887,7 +887,7 @@ index 88d00d1f..f4ab87b1 100644
 From b0681bafe6c68cb3c541710cb4d56889b67be9d1 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 20 Jul 2026 17:47:27 +1000
-Subject: [PATCH 03/31] loader: find the loader path via find_path() on Haiku
+Subject: [PATCH 03/32] loader: find the loader path via find_path() on Haiku
 
 Haiku has no /proc, so get_self_exe() returned NULL and the loader fell
 back to resolving argv[0]. That works for any invocation carrying a
@@ -936,7 +936,7 @@ index 71ba308c..e959a762 100644
 From ee8ae61d5a921adb465bef306a5b46468f123e91 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 27 Jul 2026 01:36:07 +1000
-Subject: [PATCH 04/31] dxgi: Wait for a refresh interval in
+Subject: [PATCH 04/32] dxgi: Wait for a refresh interval in
  IDXGIOutput::WaitForVBlank().
 
 WaitForVBlank() printed a FIXME and returned E_NOTIMPL immediately,
@@ -1019,7 +1019,7 @@ index e828ed0d..9690dee6 100644
 From 9788232e1b418410a0b7627e1c1611c15eabb43c Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:24 +1000
-Subject: [PATCH 05/31] sechost: Report no failure actions in
+Subject: [PATCH 05/32] sechost: Report no failure actions in
  QueryServiceConfig2W.
 
 services.exe doesn't keep a service's failure actions: ChangeServiceConfig2W accepts them with a
@@ -1084,7 +1084,7 @@ index f05fd2d7..20a7fb17 100644
 From d242ae8573ba185861e1156afb92da3f8d1bdc90 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:45 +1000
-Subject: [PATCH 06/31] msiexec, rundll32: Declare Windows 10 compatibility in
+Subject: [PATCH 06/32] msiexec, rundll32: Declare Windows 10 compatibility in
  their manifests.
 
 Windows 8.1 and later report Windows 8 (6.2) to a program whose manifest doesn't list the newer
@@ -1195,7 +1195,7 @@ index 00000000..07b215a1
 From f52d10d32ac5a0ead4e8d0c607f8b6885ceba1a2 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 10:50:10 +1000
-Subject: [PATCH 07/31] server: Detach asyncs from a queue before terminating
+Subject: [PATCH 07/32] server: Detach asyncs from a queue before terminating
  them in free_async_queue().
 
 free_async_queue() terminated each async while it was still linked into
@@ -1262,7 +1262,7 @@ index ae51b2f7..691b7984 100644
 From fd598bbba47f7faabdf708d897f8956a2a8d1c96 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:03:38 +1000
-Subject: [PATCH 08/31] ntdll, server: Deliver signals to specific threads on
+Subject: [PATCH 08/32] ntdll, server: Deliver signals to specific threads on
  Haiku.
 
 get_unix_tid() had no Haiku branch and returned -1, so the server could
@@ -1342,7 +1342,7 @@ index 2e6d93b7..bda79d71 100644
 From c76cd75502395286cacb66cb903df91c09718930 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:12:19 +1000
-Subject: [PATCH 09/31] winegcc: Do not link with -ldl on Haiku.
+Subject: [PATCH 09/32] winegcc: Do not link with -ldl on Haiku.
 
 Haiku provides dlopen() and friends in libroot and ships no libdl, so
 every Winelib link failed unless an empty libdl.a was put in place by
@@ -1373,7 +1373,7 @@ index ad509c18..eb83446b 100644
 From dc1e08cbb70b1a4e6510715307047a9ee259db2a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
-Subject: [PATCH 10/31] ntdll: Support WoW64 (32-bit code) on Haiku.
+Subject: [PATCH 10/32] ntdll: Support WoW64 (32-bit code) on Haiku.
 
 32-bit Windows code needs a 32-bit code selector and a per-thread %fs
 segment whose base is the 32-bit TEB. Stock Haiku has neither an LDT nor
@@ -1707,7 +1707,7 @@ index 0e2e8ce3..229ebdd3 100644
 From f2de1507e6711980f6dc11f5564a3a0c68173cce Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
-Subject: [PATCH 11/31] ntdll, server: Use the xattr functions from libgnu on
+Subject: [PATCH 11/32] ntdll, server: Use the xattr functions from libgnu on
  Haiku.
 
 The Haiku port disabled HAVE_SYS_XATTR_H in ntdll and the server. Wine
@@ -1803,7 +1803,7 @@ index 5edd2e59..aa52b9fb 100644
 From 7c00cac47761ffa9b850c5d48c9c2badcb6f936d Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 16 Oct 2026 14:27:35 +1000
-Subject: [PATCH 12/31] ntdll, server: Support hardware breakpoints on Haiku.
+Subject: [PATCH 12/32] ntdll, server: Support hardware breakpoints on Haiku.
 
 Copy protection such as PACE (iLok) sets Dr0-Dr3 and Dr7 on its own
 threads with SetThreadContext and expects EXCEPTION_SINGLE_STEP when a
@@ -2083,7 +2083,7 @@ index 986cf5d2..68820271 100644
 From c9334f312d1a3e240cefc43086b5690bc5e19419 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
-Subject: [PATCH 13/31] winerenku.drv: Add a native RenkuOS (Be API) graphics
+Subject: [PATCH 13/32] winerenku.drv: Add a native RenkuOS (Be API) graphics
  driver.
 
 Every Wine port for Haiku-family systems draws through winewayland.drv,
@@ -3768,7 +3768,7 @@ index 00000000..8e499aee
 From 3625c72aa7428ef97d8febc9904977009732512e Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
-Subject: [PATCH 14/31] explorer: Try the RenkuOS driver first.
+Subject: [PATCH 14/32] explorer: Try the RenkuOS driver first.
 
 explorer picks the graphics driver from default_driver when the prefix
 sets none. Put "renku" (winerenku.drv) at its head.
@@ -3807,7 +3807,7 @@ index ce70c5dd..f0956929 100644
 From 9b26bf7c1454d0f1926f0d9689ca295ef5ff5ff7 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 11:21:19 +1000
-Subject: [PATCH 15/31] winerenku.drv: Keyboard and mouse input, activation,
+Subject: [PATCH 15/32] winerenku.drv: Keyboard and mouse input, activation,
  and the decorator.
 
 The first stage drew windows but took no input, and its windows could
@@ -5314,7 +5314,7 @@ index 8e499aee..e7305319 100644
 From d15af40b6e2069095559ae9ee1cfdeda7efdfe5a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 12:48:32 +1000
-Subject: [PATCH 16/31] winerenku.drv: Keyboard layout from the RenkuOS keymap.
+Subject: [PATCH 16/32] winerenku.drv: Keyboard layout from the RenkuOS keymap.
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -6041,7 +6041,7 @@ index 665f3048..3176d6b1 100644
 From 2b4fec2645c91dc2183077a73cd4d47b170e06c4 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 18:48:25 +1000
-Subject: [PATCH 17/31] winerenku.drv: Text clipboard, both ways, with
+Subject: [PATCH 17/32] winerenku.drv: Text clipboard, both ways, with
  RenkuOS's.
 
 Wine's clipboard and RenkuOS's system clipboard were separate: text
@@ -6532,7 +6532,7 @@ index 3176d6b1..fc428255 100644
 From 6f9d306358c0bc79dfecdb4a5d4a158111f5f66c Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 19:52:17 +1000
-Subject: [PATCH 18/31] winerenku.drv: OpenGL through EGL.
+Subject: [PATCH 18/32] winerenku.drv: OpenGL through EGL.
 
 The driver had no OpenGL, and wined3d, and with it every Direct3D
 program, could not create a device: plug-in editors that draw with GL
@@ -7732,7 +7732,7 @@ index e7305319..c1b9a0b2 100644
 From 8d0eadbabeb668ced37afdc5da5737477efd6233 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 12 Nov 2026 12:36:22 +1000
-Subject: [PATCH 19/31] winerenku.drv: Show a window in a view of another
+Subject: [PATCH 19/32] winerenku.drv: Show a window in a view of another
  program.
 
 A plug-in host shows a bridged Windows plug-in's editor inside its own
@@ -8941,7 +8941,7 @@ index c1b9a0b2..fc986d6b 100644
 From 8bedc357b3ecebee12b5626a461dea7f79f4b78e Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:18 +1000
-Subject: [PATCH 20/31] winemediakit.drv: Add a Media Kit audio driver
+Subject: [PATCH 20/32] winemediakit.drv: Add a Media Kit audio driver
  (playback).
 
 The only audio driver the RenkuOS port builds is wineoss, and it needs OSS
@@ -11110,7 +11110,7 @@ index 00000000..dcb6d8f1
 From 7e0773a17b48c69bef5c4ff586240cfe116c3668 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 11:21:13 +1000
-Subject: [PATCH 21/31] winemediakit.drv: Capture through BMediaRecorder.
+Subject: [PATCH 21/32] winemediakit.drv: Capture through BMediaRecorder.
 
 The driver offered no capture endpoint, so programs that record (voice
 chat, tuners, recorders) found no microphone.
@@ -12067,7 +12067,7 @@ index dcb6d8f1..914f065d 100644
 From fd03f4db47be0faca881adb677dc2f12b260f9c6 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:25 +1000
-Subject: [PATCH 22/31] mmdevapi: Try the Media Kit driver first.
+Subject: [PATCH 22/32] mmdevapi: Try the Media Kit driver first.
 
 mmdevapi picks the audio driver from default_list when the prefix sets
 none (HKCU\Software\Wine\Drivers, Audio). Put "mediakit"
@@ -12114,7 +12114,7 @@ index 70eace86..e3bf759e 100644
 From 963596defda31d2e314dd7c756f353336a0306dc Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 14:57:02 +1000
-Subject: [PATCH 23/31] winemediakit.drv: Lower the latency of shared streams.
+Subject: [PATCH 23/32] winemediakit.drv: Lower the latency of shared streams.
 
 A guitar amplifier simulator played through the driver, in its "low
 latency" WASAPI mode at its smallest buffer, was audibly late. The
@@ -12486,7 +12486,7 @@ index 914f065d..7ef59d2f 100644
 From 25025bc822e0566da95f78485deeaaf12c835ea5 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
-Subject: [PATCH 24/31] winemediakit.drv: Play exclusive streams straight to
+Subject: [PATCH 24/32] winemediakit.drv: Play exclusive streams straight to
  the sound card.
 
 Shared streams go through the system mixer, and its buffer comes on top
@@ -13089,7 +13089,7 @@ index 7ef59d2f..503ca24a 100644
 From ea2725e15f83a865417f1066a2e0004b26a696f6 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
-Subject: [PATCH 25/31] mmdevapi: Let winemediakit.drv take event-driven
+Subject: [PATCH 25/32] mmdevapi: Let winemediakit.drv take event-driven
  exclusive streams.
 
 adjust_timing() refuses every event-driven exclusive stream with
@@ -13138,7 +13138,7 @@ index e22dae1b..e5b5fe4c 100644
 From c2e5d0d52ee5d6021a80698b44b658e19e0a7812 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 16:50:38 +1000
-Subject: [PATCH 26/31] winemediakit.drv: Let an exclusive stream have fewer
+Subject: [PATCH 26/32] winemediakit.drv: Let an exclusive stream have fewer
  channels than the device.
 
 A program that uses only the first input of a stereo interface opens an
@@ -13292,7 +13292,7 @@ index 503ca24a..48466c03 100644
 From 090a2b41725094f8479c2943c9a00c55f5f14648 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 27/31] server: Set thread priorities on Haiku.
+Subject: [PATCH 27/32] server: Set thread priorities on Haiku.
 
 apply_thread_priority() had no Haiku version, so every Wine thread ran at
 B_NORMAL_PRIORITY whatever the program asked for. An audio program's
@@ -13448,7 +13448,7 @@ index 68820271..ddae9943 100644
 From e7ce925ecd32f5dfb75dae5de1ba619acd9aa3d2 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 28/31] avrt: Give MMCSS audio tasks a real-time priority on
+Subject: [PATCH 28/32] avrt: Give MMCSS audio tasks a real-time priority on
  Haiku.
 
 AvSetMmThreadCharacteristics() was a stub. On Windows, MMCSS runs an audio
@@ -13775,7 +13775,7 @@ index 00000000..20e14bf6
 From c123581a8781766fe00413fe1e962e0786a56a02 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 29/31] winemediakit.drv: Run the event thread in the real-time
+Subject: [PATCH 29/32] winemediakit.drv: Run the event thread in the real-time
  band.
 
 The stream's event thread wakes the client at every period. It ran at
@@ -13847,7 +13847,7 @@ index 48466c03..946aa068 100644
 From 56f020947f9d94e36295f84276e3ab48eb037d5a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 18:46:45 +1000
-Subject: [PATCH 30/31] winemediakit.drv: Fix exclusive streams whose period is
+Subject: [PATCH 30/32] winemediakit.drv: Fix exclusive streams whose period is
  not the device's buffer.
 
 An exclusive stream's buffer is one period, which the device's buffers
@@ -14094,7 +14094,7 @@ index 946aa068..0a018c01 100644
 From 3b2480ad691e0bf9f9dc29b6b092697b1d1641cd Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 09:39:54 +1000
-Subject: [PATCH 31/31] winemediakit.drv: Keep exclusive events in the card's
+Subject: [PATCH 31/32] winemediakit.drv: Keep exclusive events in the card's
  time, and capture as the input comes.
 
 A duplex program (an amplifier simulator, JUCE's WASAPI loop in exclusive
@@ -14394,6 +14394,71 @@ index 0a018c01..038c1755 100644
  
      if (stream->held_frames >= stream->period_frames)
          *params->frames = stream->period_frames;
+-- 
+2.47.3
+
+
+From fdfd00b5480d3785b45375ff715f497639af3000 Mon Sep 17 00:00:00 2001
+From: rations <ehqcar@proton.me>
+Date: Sun, 22 Nov 2026 16:33:28 +1000
+Subject: [PATCH 32/32] dwrite: Use the DOS path of a GDI font's file in
+ CreateFontFaceFromHdc().
+
+GetFontFileInfo() reports the font file of a drive path in NT form,
+\??\Z:\..., which is how win32u stores it (get_nt_path() in
+dlls/win32u/font.c). The system font collection is built from the
+registry's Fonts key, which holds DOS paths, Z:\... . A local font
+file's reference key contains its path, and
+IDWriteFontCollection::GetFontFromFontFace() compares keys byte for
+byte (is_same_fontfile()), so a face made from a GDI font never matched
+its own font in the system collection: DWRITE_E_NOFONT, for every font.
+
+JUCE 8 depends on that lookup. For a font family DirectWrite does not
+have (its default "Verdana", for one), it makes a GDI font, turns it
+into a face with CreateFontFaceFromHdc() and looks the face up in the
+system collection. The lookup failed, no typeface was kept, and with it
+went JUCE's DirectWrite factory, so the next piece of text built the
+system font set again. On RenkuOS that takes 180 to 280 ms, and the
+first paint of a JUCE 8 plug-in editor did not finish for minutes: the
+editor stayed black until it was opened again. Linux has the same
+mismatch, but builds the font set in about 50 ms.
+
+Checked with a probe that makes JUCE's calls (docs/probes/fontprobe.cpp
+in the port): GetFontFromFontFace() fails for Tahoma, Noto Sans and
+Arial on RenkuOS and on Linux (wine-staging 11.21), and succeeds when
+the face is made from the same file under its DOS path and GDI's write
+time.
+
+Not verified: which form Windows' GetFontFileInfo() returns (the gdi32
+test only opens the path). The change is local to DirectWrite and
+leaves win32u's paths alone; a path that is not \??\<drive>: is passed
+on as before.
+---
+ dlls/dwrite/gdiinterop.c | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/dwrite/gdiinterop.c b/dlls/dwrite/gdiinterop.c
+index e7574443..63082bc7 100644
+--- a/dlls/dwrite/gdiinterop.c
++++ b/dlls/dwrite/gdiinterop.c
+@@ -806,7 +806,16 @@ static HRESULT WINAPI gdiinterop_CreateFontFaceFromHdc(IDWriteGdiInterop1 *iface
+     }
+ 
+     if (*fileinfo->path)
+-        hr = IDWriteFactory7_CreateFontFileReference(interop->factory, fileinfo->path, &fileinfo->writetime, &file);
++    {
++        const WCHAR *path = fileinfo->path;
++
++        /* win32u reports a drive path in NT form (\??\Z:\...), while the system font collection
++         * holds the registry's DOS paths (Z:\...). A local file's reference key contains the
++         * path, so without this the face never matches its own font in the system collection
++         * (GetFontFromFontFace returns DWRITE_E_NOFONT). */
++        if (!wcsncmp(path, L"\\??\\", 4) && path[4] && path[5] == ':') path += 4;
++        hr = IDWriteFactory7_CreateFontFileReference(interop->factory, path, &fileinfo->writetime, &file);
++    }
+     else
+         hr = IDWriteFactory7_CreateCustomFontFileReference(interop->factory, &info.instance_id,
+                 sizeof(info.instance_id), &interop->IDWriteFontFileLoader_iface, &file);
 -- 
 2.47.3
 

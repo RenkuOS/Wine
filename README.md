@@ -36,7 +36,7 @@ downloads the upstream tarball (checksum pinned in the recipe) and applies the p
 app-emulation/wine/            drop-in replacement for the haikuports port directory
   wine-11.22.recipe            REVISION=1
   patches/
-    wine-11.22.patchset        the 31 patches in PATCHES.md (this is the deliverable)
+    wine-11.22.patchset        the 32 patches in PATCHES.md (this is the deliverable)
   additional-files/
     wine.rdef.in               Deskbar icon/version resource template
 tools/                         scripts for maintaining the port (settings: tools/local.conf.example)
@@ -61,7 +61,7 @@ TODO.md                        what could make Wine better on RenkuOS
 
 ## The patchset
 
-Thirty-one patches against pristine Wine 11.22: 1 from the upstream port, 2–31 local. Every
+Thirty-two patches against pristine Wine 11.22: 1 from the upstream port, 2–32 local. Every
 patch, why it exists, and what was dropped in each rebase is in [PATCHES.md](PATCHES.md).
 
 ## Building
@@ -78,7 +78,7 @@ cd ~/haikuports
 haikuporter -y -j8 wine-11.22
 ```
 
-The package lands in `~/haikuports/packages/wine-11.22-1-x86_64.hpkg`.
+The package lands in `~/haikuports/packages/wine-11.22-2-x86_64.hpkg`.
 
 That plain `haikuporter` build is right for a first build. **Do not rebuild a changed port
 that way:** without `-c`, haikuporter does not re-apply a changed patchset, and the revision is
@@ -168,7 +168,7 @@ directory, so an installed builtin always wins.)
 ### Installing
 
 ```sh
-pkgman install ./wine-11.22-1-x86_64.hpkg
+pkgman install ./wine-11.22-2-x86_64.hpkg
 ```
 
 - **On RenkuOS, build it there.** A package built on RenkuOS requires the build machine's
@@ -176,10 +176,10 @@ pkgman install ./wine-11.22-1-x86_64.hpkg
   RenkuOS's system package is still named `haiku`).
   `haikuporter` bakes the build machine's system revision in as a floor, so an older system
   refuses to install it; newer is fine, as this is a userland package, not a kernel add-on. A
-  package built on another system with the same `wine-11.22-1` label does not install here,
+  package built on another system with the same `wine-11.22-2` label does not install here,
   so do not mix builds in one repository or on one machine.
   REVISIONs 11 to 16 were built on hrev60072+959 and require at least that; 11.21 REVISION 17
-  and 11.22 REVISION 1 were built on hrev60072+1180 (nightly build 95). An older RenkuOS
+  and 11.22 REVISIONs 1 and 2 were built on hrev60072+1180 (nightly build 95). An older RenkuOS
   updates from the package repository in the
   [nightly release](https://github.com/RenkuOS/Source/releases/tag/nightly)
   (`renkuos-x86_64-repo.tar`): `pkgman install` its `haiku`, `haiku_loader`, `haiku_devel`
@@ -433,7 +433,8 @@ capture.
 
 | REVISION | Notes |
 |---|---|
-| 1 | The 31 patches of 11.21 REVISION 17 moved to Wine 11.22 with `tools/rebase.sh`. All applied without a conflict, and each changes the same lines as before. The driver interface versions are unchanged (GDI 110, OpenGL 41, Vulkan 48). win32u's OpenGL code changed in two ways that touch patch 18, and neither needs a change to it. The driver hook for a dummy "null surface" is gone: internal contexts are now made current with no surface, which Mesa's EGL driver for RenkuOS supports (`EGL_KHR_surfaceless_context`). A new `UseEGL` setting can turn EGL off, and is on by default. Pristine 11.22 is upstream's `wine-11.22` tree (`b30fda2f`). The patchset applies to it and gives tree `c3044226`, the dev tree's. **Built** clean on the RenkuOS build VM (nightly 95, hrev60072+1180), 2026-11-21: `SONAME_LIBEGL` and `SONAME_LIBVULKAN` in `config.h`, `checkpkg` OK (only `/packages/wine-11.22-1/`), the same requirements as 11.21 REVISION 17. **Installed** there, upgrading 11.21-17: a new prefix created in 24 s, with Wine Mono and the same `err:` lines as on 11.21; glprobe 29/29 (GL 4.6 compatibility and core, about 1,200 to 1,250 frames per second), d3dprobe 8/8 and hostprobe 20/20 (built against the 11.22 work tree), three runs each, checked on screen; audioprobe 60/60 once. Not yet on bare metal. |
+| 1 | The 31 patches of 11.21 REVISION 17 moved to Wine 11.22 with `tools/rebase.sh`. All applied without a conflict, and each changes the same lines as before. The driver interface versions are unchanged (GDI 110, OpenGL 41, Vulkan 48). win32u's OpenGL code changed in two ways that touch patch 18, and neither needs a change to it. The driver hook for a dummy "null surface" is gone: internal contexts are now made current with no surface, which Mesa's EGL driver for RenkuOS supports (`EGL_KHR_surfaceless_context`). A new `UseEGL` setting can turn EGL off, and is on by default. Pristine 11.22 is upstream's `wine-11.22` tree (`b30fda2f`). The patchset applies to it and gives tree `c3044226`, the dev tree's. **Built** clean on the RenkuOS build VM (nightly 95, hrev60072+1180), 2026-11-21: `SONAME_LIBEGL` and `SONAME_LIBVULKAN` in `config.h`, `checkpkg` OK (only `/packages/wine-11.22-1/`), the same requirements as 11.21 REVISION 17. **Installed** there, upgrading 11.21-17: a new prefix created in 24 s, with Wine Mono and the same `err:` lines as on 11.21; glprobe 29/29 (GL 4.6 compatibility and core, about 1,200 to 1,250 frames per second), d3dprobe 8/8 and hostprobe 20/20 (built against the 11.22 work tree), three runs each, checked on screen; audioprobe 60/60 once. **On bare metal**, 2026-11-22 (RenkuOS nightly 95), installed over 11.21-17: an existing prefix updated with `wineboot -u` in 71 s. Plug-in editors in a native VST3 host, checked on screen by hand: Amped Roots and NA 808 draw. Stormblade II (JUCE 8.0.13) stayed black on its first open and drew when opened again; REVISION 2 fixes it. |
+| 2 | Patch 32: DirectWrite's `CreateFontFaceFromHdc()` makes the font file reference from the DOS path of a GDI font's file, not the NT path win32u reports (`\??\Z:\...`). A face made from a GDI font now matches its font in the system collection. Before, `GetFontFromFontFace()` failed for every such face, on Linux too, and a JUCE 8 plug-in editor built DirectWrite's system font set again for each piece of text it could not find a family for: 180 to 280 ms each on RenkuOS, so its first paint did not finish for minutes. `docs/probes/fontprobe.cpp` shows it: before, 0 of 4 lookups pass on bare metal, in the build VM and on Linux (wine-staging 11.21); with patch 32, from the work tree and installed, 4/4 in the build VM. The patchset applies to pristine 11.22 and gives tree `536129ca`, the dev tree's. **Built** clean on the RenkuOS build VM (nightly 95, hrev60072+1180), 2026-11-22: `checkpkg` OK (only `/packages/wine-11.22-2/`), the same requirements as REVISION 1. **On bare metal**, 2026-11-22, installed over 11.22-1: an existing prefix updated with `wineboot -u` in 49 s; fontprobe 4/4. Plug-in editors in a native VST3 host, checked on screen by hand: Stormblade II draws on its first open, after under a second of black, and loads DirectWrite once (before, it loaded it 76 times in 27 s and still showed nothing); Amped Roots and NA 808 still draw. |
 
 ### wine-11.21
 
