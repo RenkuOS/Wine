@@ -91,6 +91,27 @@ Mesa 26.3.1, libglvnd 1.7.0 and Vulkan-Loader and Vulkan-Headers 1.4.369, built 
   limits (`src/tests/kits/opengl/glinfo/CapabilitiesView.cpp:143-148`), which Mesa does not
   have.
 
+### 2.2 After steps B and C
+
+`vulkan_headers` and `vulkan_loader` 1.4.369 REVISION 2 and Mesa 26.3.1 REVISION 4, with
+`VK_RENKU_surface` (§4.1, §4.2), built for RenkuOS and installed in the build VM and on bare
+metal, 2026-11-24 (nightly 95, hrev60072+1180):
+
+- **The instance offers `VK_RENKU_surface`**, and lavapipe offers `VK_KHR_swapchain`
+  (`probes/vkext.c`, `probes/vkdevice.c`, which passes as before). §3.1's gap is closed for
+  lavapipe.
+- **A native program presents.** `probes/vksurfaceprobe.cpp`, 34/34 three times on each
+  machine: a swapchain on a plain `BView`, its frame read back from the screen the right way
+  up and in the right colours; FIFO 60 presents in 0.984 to 0.985 s at 60 Hz; IMMEDIATE
+  unpaced (about 2,000 to 4,000 presents a second at 200x200); with another thread holding
+  the window's lock, a present gives up after 100 ms and drops its frame; the frame comes
+  back after a minimize and restore with no present; after a resize a present returns
+  `VK_SUBOPTIMAL_KHR`, the surface reports the new size and a recreated swapchain fills it;
+  destroying the surface takes the frame off the view.
+- **OpenGL is unchanged:** `glviewprobe` 9/9, `eglhookprobe` 40/40, and the port's
+  (11.22 REVISION 2) `glprobe` 29/29 and `d3dprobe` 8/8, three times each on both.
+- Wine does not use it yet: that is step E.
+
 ## 3. What is missing, read from the sources
 
 ### 3.1 Mesa has no Vulkan window system for RenkuOS
@@ -138,9 +159,11 @@ Mesa 26.3.1, libglvnd 1.7.0 and Vulkan-Loader and Vulkan-Headers 1.4.369, built 
 
 So one surface extension touches four projects: Vulkan-Headers, Vulkan-Loader, Mesa and
 Wine. Registered with Khronos, it reaches all four through their normal updates. Kept
-local, every one of them carries a patch, including Wine's generated files. **For now it is
-kept local** (decided 2026-11-22); whether to register it is RenkuOS's decision. §3.5 has
-the process and what keeping it local costs.
+local, every one of them carries a patch, including Wine's generated files. RenkuOS wants it
+registered (2026-11-23): a request that reserves the author ID and the extension number is
+prepared for RenkuOS to submit (§3.5). Until it is accepted, the patches of step B carry the
+extension, with the number that request asks for. §3.5 has the process and what keeping it
+local costs.
 
 ### 3.3 What DXVK and vkd3d-proton need, and lavapipe 26.3.1 has
 
@@ -166,7 +189,7 @@ the process and what keeping it local costs.
     `nullDescriptor`;
   - reports `geometryShader` when the gallium screen has geometry shaders (llvmpipe).
 
-  The only thing missing is the swapchain (§3.1).
+  The only thing missing is the swapchain (§3.1), which steps B and C add (§2.2).
 - **check:** vkd3d-proton's descriptor limits on lavapipe, read from a running device and
   not from the source.
 
@@ -245,7 +268,14 @@ Read from Vulkan-Docs (`style/extensions.adoc`, *Registering an Author ID With K
 - The loader still has to be taught the platform, upstream in Vulkan-Loader, as it was for
   QNX Screen (§3.2). Registration makes that a normal upstream change, not a RenkuOS patch.
 
-**Kept local** (the choice for now), the extension lives in RenkuOS patches to
+**State, 2026-11-24.** RenkuOS chose to register (2026-11-23). The request for step 2, the
+`RENKU` tag and number 734 (the next free one on Vulkan-Docs' default branch that day) with
+`supported="disabled"`, is prepared and not yet submitted. It follows R5 Operating System,
+another Haiku-based system, whose tag and surface number were reserved the same way
+(Vulkan-Docs #2851, accepted in a day). Step B's patches use 734 already, so their values are
+the ones the reservation fixes; until it is accepted, 734 is provisional.
+
+**Kept local** (the state until then), the extension lives in RenkuOS patches to
 Vulkan-Headers (`vk.xml` and the generated headers), Vulkan-Loader, Mesa and Wine's
 winevulkan (`make_vulkan` and its generated files), each rebased at every update. Its name
 and number are not reserved:
@@ -264,17 +294,24 @@ and number are not reserved:
 **Naming rule:** everything new is named for RenkuOS now. Only the build switch keeps the
 inherited name, until RenkuOS's toolchain has an identity of its own (below).
 
-1. **A RenkuOS surface extension, `VK_RENKU_surface`**, on a `renku` platform
-   (`VK_USE_PLATFORM_RENKU`), with the author ID `RENKU`. It is kept local for now; it can
-   be registered with Khronos later (§3.5).
+1. **A RenkuOS surface extension, `VK_RENKU_surface`** (extension 734), on a `renku`
+   platform (`VK_USE_PLATFORM_RENKU`, header `vulkan_renku.h`), with the author ID `RENKU`.
+   Local until its registration is accepted (§3.5).
    - **Precedent:** OS projects register a tag and name their surface after it:
      `VK_QNX_screen_surface` (tag `QNX`, platform `screen`) and `VK_OHOS_surface` (tag
      `OHOS`, platform `ohos`) in `vk.xml` v1.4.369.
-   - Its create-info names a `BView`, the way `VK_EXT_metal_surface` names a `CAMetalLayer`.
-   - **check**: the exact struct; the `BView` or `BWindow` choice; and how a present from a
-     render thread locks the window's looper.
-   - Kept local for now: the registration process, and what local costs, are in §3.5.
-     Who registers it for RenkuOS, if anyone, is RenkuOS's decision.
+   - **The interface** (step B) follows `VK_OHOS_surface`: `vkCreateSurfaceRENKU` takes a
+     `VkSurfaceCreateInfoRENKU` (`sType`, `pNext`, `VkSurfaceCreateFlagsRENKU flags`,
+     `BView* pView`), with `VK_STRUCTURE_TYPE_SURFACE_CREATE_INFO_RENKU` = 1000733000. A
+     view, not a window, because a window's content is a view and Wine already gives GL its
+     own child view. `BView` is a C++ class; C sees an incomplete struct of that name, as
+     `vulkan_metal.h` does for `CAMetalLayer`. The loader hands drivers a
+     `VkIcdSurfaceRenku` (`VK_ICD_WSI_PLATFORM_RENKU`, 17 in Vulkan-Headers 1.4.369).
+   - **Locking:** every call on the view locks its window with a 100 ms timeout, because the
+     window's thread may be waiting for the thread that presents. A present that cannot get
+     the lock drops its frame and succeeds (`probes/vksurfaceprobe.cpp`).
+   - The view must outlive the surface, and the application should not draw into it while it
+     presents.
 2. **A RenkuOS back end in Mesa**, `src/vulkan/wsi/wsi_common_renku.cpp`.
    - It uses the Be API and Mesa's common WSI code only, and nothing from the inherited
      OpenGL side (`hgl`, the EGL driver), so it can move to another build switch with a
@@ -290,10 +327,14 @@ inherited name, until RenkuOS's toolchain has an identity of its own (below).
    - **When RenkuOS gets its own toolchain identity** (a target triple of its own and a
      predefined RenkuOS macro, TODO.md §2), Mesa gets a real `renku` platform. The back end
      moves to it, and the inherited OpenGL side follows.
-   - It starts with the CPU-image and buffer-blit swapchains: the finished image goes into
-     a `BBitmap` that is drawn into the view. That works on lavapipe and on any GPU driver.
-   - FIFO pacing comes from `BScreen::WaitForRetrace` (**check** what RenkuOS's display
-     drivers return).
+   - It starts with the CPU-image and buffer-blit swapchains. A present copies the image
+     into a `BBitmap` and makes it the view's view bitmap (`BView::SetViewBitmap`), two
+     bitmaps a swapchain. app_server keeps a reference to it and redraws the view from it by
+     itself, so the last frame survives a minimize or a covered window with no present. That
+     works on lavapipe and on any GPU driver.
+   - FIFO pacing is timed: presents one refresh interval apart, from the main screen's
+     display mode. `BScreen::WaitForRetrace` is not used (**check** what RenkuOS's display
+     drivers return for it).
    - Faster paths (GPU-shared buffers, overlays, the GPU driver's own scan-out) come later,
      behind the same extension.
 3. **The loader and headers** get the `renku` platform, following QNX Screen. Their
@@ -333,11 +374,16 @@ E change this port.
   On the VM, installing Mesa 26 needed only two removals: `mesa_swpipe` (Mesa 22's renderer,
   which `mesa_eglvnd` replaces) and this port's package, which requires `libosmesa`.
   `BGLView` programs work on the new libGL (§2.1).
-- **B. `VK_RENKU_surface`:** the extension, kept local for now, as patches to
-  Vulkan-Headers and Vulkan-Loader. Registering its author ID and number with Khronos
-  (§3.5) is RenkuOS's decision; until then its extension number is provisional.
-- **C. `wsi_common_renku.cpp`**, plus the platform line in lavapipe, then in RADV, ANV and
-  NVK. Test with a native vkcube on lavapipe.
+- **B. `VK_RENKU_surface`:** the extension, as patches to Vulkan-Headers and Vulkan-Loader,
+  until its registration with Khronos (§3.5) is accepted; until then extension number 734 is
+  provisional. **Done 2026-11-24** (§4.1): the headers are generated with Vulkan-Docs' own
+  scripts from a `vk.xml` with the extension, and differ from 1.4.369 only by it; the
+  loader's surface code is generated too, and the generator reproduces its committed files
+  exactly from the unpatched registry, so the diff is the extension alone.
+- **C. `wsi_common_renku.cpp`**, plus the platform line in lavapipe. **Done 2026-11-24**
+  (§4.2), tested with `probes/vksurfaceprobe.cpp`, a native program, rather than vkcube,
+  which has no RenkuOS platform. RADV, ANV and NVK get the line when they build on RenkuOS
+  (step F): they need the kernel's DRM interface first.
 - **D. Wine OpenGL on EGL:** patch 18 (19 before REVISION 16 dropped a patch) moves from
   OSMesa to win32u's EGL code, and the recipe's requirements change from `libosmesa` to
   `libEGL` and `mesa_eglvnd`. NATIVE-DRIVER-PLAN.md §6's gates must pass again. **Done in

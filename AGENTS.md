@@ -89,9 +89,12 @@ Do not re-derive or contradict them without new evidence.
   `docs/VULKAN-PLAN.md` §3.4). Neither Mesa has a Wayland EGL platform.
   On 22.0.5, OSMesa gives headless desktop GL 4.5 compatibility (llvmpipe), pure software.
   Mesa removed OSMesa in 25.1.
-- The Vulkan loader exposes no surface extensions, so there is no WSI and no DXVK.
-  lavapipe 26.3.1 has every feature DXVK and vkd3d-proton ask of a driver, but no
-  `VK_KHR_swapchain`.
+- The Vulkan loader RenkuOS ships exposes no surface extensions, so there is no WSI and no
+  DXVK. lavapipe 26.3.1 has every feature DXVK and vkd3d-proton ask of a driver. With the
+  loader 1.4.369 REVISION 2 and Mesa 26.3.1 REVISION 4 built for RenkuOS (not in its
+  repositories yet), the instance offers `VK_RENKU_surface`, a surface for a `BView`, and
+  lavapipe offers `VK_KHR_swapchain`; a native program presents with it
+  (`docs/probes/vksurfaceprobe.cpp`, `docs/VULKAN-PLAN.md` §2.2). Wine does not use it yet.
 - `PFD_TYPE_RGBA` is 0 and is not the WGL pixel-type enum; use `WGL_TYPE_RGBA_ARB`.
 - Cross-team BView embedding does not exist, and Wayland cannot position a plug-in window.
   Never propose XEmbed-style reparenting.
