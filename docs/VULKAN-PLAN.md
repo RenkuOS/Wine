@@ -108,9 +108,62 @@ metal, 2026-11-24 (nightly 95, hrev60072+1180):
   back after a minimize and restore with no present; after a resize a present returns
   `VK_SUBOPTIMAL_KHR`, the surface reports the new size and a recreated swapchain fills it;
   destroying the surface takes the frame off the view.
+- **Renumbered, 2026-11-26.** Khronos registered the extension as number 735, not the 734
+  these revisions used (§3.5), so `vulkan_headers` and `vulkan_loader` REVISION 3 and Mesa
+  REVISION 5 carry 735 (structure type 1000734000). Mesa REVISION 5 also never reports the
+  surface lost when the view's size cannot be read (its window busy, or the view moving
+  between windows as the lock is taken): the view outlives the surface, so it reports the
+  size as unknown. `probes/vkmoveprobe.cpp` moves a view between two windows and out, about
+  4,700 times in three seconds, while another thread asks for the surface's capabilities:
+  REVISION 4 answered `VK_ERROR_SURFACE_LOST_KHR` about 2,400 times a run, REVISION 5 never
+  (three runs in the build VM, three on bare metal). vksurfaceprobe 34/34 three times on each
+  machine with the new revisions.
 - **OpenGL is unchanged:** `glviewprobe` 9/9, `eglhookprobe` 40/40, and the port's
   (11.22 REVISION 2) `glprobe` 29/29 and `d3dprobe` 8/8, three times each on both.
-- Wine does not use it yet: that is step E.
+- Wine did not use it yet: that was step E (§2.3).
+
+### 2.3 After step E
+
+Wine 11.22 REVISION 3 (patches 33 to 35, §4.4) on the loader REVISION 3 and Mesa REVISION 5,
+2026-11-26 (nightly 95, hrev60072+1180), three runs each: in the build VM from the build tree,
+and on bare metal with the build tree's modules in a copy of the 11.22 REVISION 2 package.
+(The first round, 2026-11-24, on the loader REVISION 2 and Mesa REVISION 4, gave the same
+results in the build VM.)
+
+| Gate | Probe | Result |
+|---|---|---|
+| V1 | `probes/vkwin32probe.c` | **Passes.** The instance offers `VK_KHR_win32_surface` and hides the host's `VK_RENKU_surface`; a top-level window's surface has the client area's extent, B8G8R8A8 formats and FIFO; its frame is on screen the right way up, in the right colours and in the right place. |
+| V2 | `probes/d3dprobe.c` with `WINE_D3D_CONFIG=renderer=vulkan` | **Passes**, 8/8: wined3d's Vulkan renderer makes D3D9 and D3D11 devices on lavapipe, and their surfaces through the driver (`renku_vulkan_surface_create` in a `+vulkan` trace). |
+| V3 | `probes/d3d12probe.cpp` | **Passes**, 15/15: Wine's d3d12 (vkd3d) on lavapipe, a flip-model swap chain, two presents checked on screen. |
+| V4 | `probes/d3dprobe.c` on DXVK 3.1.1 | **Passes**, 8/8, with DXVK's commit 84383189 (below). The 3.1.1 release fails the two screen checks of a back buffer that was only cleared (6/8), DXVK's bug. DXVK's log reports lavapipe (`Found device: llvmpipe (LLVM 21.1.8, 256 bits) (llvmpipe 26.3.1)`); the HUD has not been looked at. |
+| V5 | `probes/d3d12probe.cpp` on vkd3d-proton 3.1 | **Passes**, 15/15. |
+| V6 | `probes/vkwin32probe.c` | **Passes.** FIFO 60 presents in 0.985 s at 60 Hz; a surface on a child window inside a parent painted with GDI, at the child's place with the parent's drawing around it; a resize (`VK_SUBOPTIMAL_KHR`, a swapchain recreated with `oldSwapchain` fills the new size); a minimize and restore; the window destroyed before its swapchain (`VK_ERROR_OUT_OF_DATE_KHR`, no crash). 50/50. |
+
+OpenGL is unchanged: `glprobe` 29/29 and `d3dprobe` 8/8 on the driver's GL.
+
+**DXVK and a cleared back buffer.** DXVK 3.1.1 presents through the driver: a back buffer
+written with `UpdateSubresource` is on screen in the right colour, 60 frames out of 60. But a
+back buffer that was only cleared (`ClearRenderTargetView`, or D3D9's `Clear`) and then
+presented shows as never written: D3D11 `00000000`, D3D9 `ff000000` (its X8 alpha). That is
+DXVK's bug, in 3.0 to 3.1.1 on any driver and system: `DxvkContext::prepareSharedImages()`
+flushed the deferred clears only of shared images in a non-default layout, which a back buffer
+only cleared is not, so its clear was still pending when the frame went to presentation (2.7.1
+walked the deferred clears themselves). Logging in a DXVK build showed one clear still pending
+after the frame's commands were ended. DXVK fixed it in 84383189, "[dxvk] Fix clearing shared
+images" (2026-09-22, issue #5919), which is in no release yet. **DXVK 3.1.1 with that commit
+passes d3dprobe 8/8** three times in the build VM and three times on bare metal, so a DXVK
+build that has it is the one to use; the 3.1.1 release still gives 6/8. Nothing in Wine or
+Mesa needs to change for it.
+
+**A driver window takes its own messages only from its own team** (patch 35):
+`probes/remotemsgprobe.cpp`, a native program, sends a Wine window the driver's
+`MSG_SET_FRAME` and `MSG_SET_TITLE`; the window ignores both, while a scripting
+`B_SET_PROPERTY "Frame"` still moves it (9/9, three runs in the VM and three on bare metal).
+Wine 11.22 REVISION 2 moves the window and takes the title (7/9).
+
+Known limits of the driver: the view covers any Win32 window overlapping a clipped client area
+(Mesa's frames cannot be read back for GDI, §4.4); DPI scaling is not handled; a hosted
+window gets no Vulkan output.
 
 ## 3. What is missing, read from the sources
 
@@ -161,9 +214,9 @@ So one surface extension touches four projects: Vulkan-Headers, Vulkan-Loader, M
 Wine. Registered with Khronos, it reaches all four through their normal updates. Kept
 local, every one of them carries a patch, including Wine's generated files. RenkuOS wants it
 registered (2026-11-23): a request that reserves the author ID and the extension number is
-prepared for RenkuOS to submit (§3.5). Until it is accepted, the patches of step B carry the
-extension, with the number that request asks for. §3.5 has the process and what keeping it
-local costs.
+submitted by RenkuOS and merged on 2026-11-25 (§3.5): the patches carry the extension with
+the number Khronos registered, 735, until its interface is published. §3.5 has the process
+and what keeping it local would have cost.
 
 ### 3.3 What DXVK and vkd3d-proton need, and lavapipe 26.3.1 has
 
@@ -268,14 +321,17 @@ Read from Vulkan-Docs (`style/extensions.adoc`, *Registering an Author ID With K
 - The loader still has to be taught the platform, upstream in Vulkan-Loader, as it was for
   QNX Screen (§3.2). Registration makes that a normal upstream change, not a RenkuOS patch.
 
-**State, 2026-11-24.** RenkuOS chose to register (2026-11-23). The request for step 2, the
-`RENKU` tag and number 734 (the next free one on Vulkan-Docs' default branch that day) with
-`supported="disabled"`, is prepared and not yet submitted. It follows R5 Operating System,
-another Haiku-based system, whose tag and surface number were reserved the same way
-(Vulkan-Docs #2851, accepted in a day). Step B's patches use 734 already, so their values are
-the ones the reservation fixes; until it is accepted, 734 is provisional.
+**State, 2026-11-26.** RenkuOS chose to register (2026-11-23). Its maintainer submitted the
+request for step 2, the `RENKU` tag and a number with `supported="disabled"`, as
+Vulkan-Docs #2859, following R5 Operating System, another Haiku-based system, whose tag and
+surface number were reserved the same way (#2851). It was merged on 2026-11-25 with
+**number 735**: 734, the next free one when the request was prepared, had gone to
+`VK_NV_extension_734` meanwhile. The structure type is therefore 1000734000. Step B's first
+packages used 734 (1000733000); `vulkan_headers` and `vulkan_loader` REVISION 3, Mesa
+REVISION 5 and Wine 11.22 REVISION 3 use 735. Step 3 (publishing the interface) is still to
+come.
 
-**Kept local** (the state until then), the extension lives in RenkuOS patches to
+**Kept local** (the state until 2026-11-25), the extension lives in RenkuOS patches to
 Vulkan-Headers (`vk.xml` and the generated headers), Vulkan-Loader, Mesa and Wine's
 winevulkan (`make_vulkan` and its generated files), each rebased at every update. Its name
 and number are not reserved:
@@ -294,15 +350,16 @@ and number are not reserved:
 **Naming rule:** everything new is named for RenkuOS now. Only the build switch keeps the
 inherited name, until RenkuOS's toolchain has an identity of its own (below).
 
-1. **A RenkuOS surface extension, `VK_RENKU_surface`** (extension 734), on a `renku`
-   platform (`VK_USE_PLATFORM_RENKU`, header `vulkan_renku.h`), with the author ID `RENKU`.
-   Local until its registration is accepted (§3.5).
+1. **A RenkuOS surface extension, `VK_RENKU_surface`** (extension 735, registered
+   2026-11-25), on a `renku` platform (`VK_USE_PLATFORM_RENKU`, header `vulkan_renku.h`),
+   with the author ID `RENKU`. Carried as local patches until Khronos publishes its interface
+   (§3.5).
    - **Precedent:** OS projects register a tag and name their surface after it:
      `VK_QNX_screen_surface` (tag `QNX`, platform `screen`) and `VK_OHOS_surface` (tag
      `OHOS`, platform `ohos`) in `vk.xml` v1.4.369.
    - **The interface** (step B) follows `VK_OHOS_surface`: `vkCreateSurfaceRENKU` takes a
      `VkSurfaceCreateInfoRENKU` (`sType`, `pNext`, `VkSurfaceCreateFlagsRENKU flags`,
-     `BView* pView`), with `VK_STRUCTURE_TYPE_SURFACE_CREATE_INFO_RENKU` = 1000733000. A
+     `BView* pView`), with `VK_STRUCTURE_TYPE_SURFACE_CREATE_INFO_RENKU` = 1000734000. A
      view, not a window, because a window's content is a view and Wine already gives GL its
      own child view. `BView` is a C++ class; C sees an incomplete struct of that name, as
      `vulkan_metal.h` does for `CAMetalLayer`. The loader hands drivers a
@@ -335,6 +392,9 @@ inherited name, until RenkuOS's toolchain has an identity of its own (below).
    - FIFO pacing is timed: presents one refresh interval apart, from the main screen's
      display mode. `BScreen::WaitForRetrace` is not used (**check** what RenkuOS's display
      drivers return for it).
+   - A size it cannot read (the window busy for 100 ms, the view moving between windows as
+     the lock is taken) is reported as unknown (`UINT32_MAX`), never as a lost surface: the
+     view outlives the surface (Mesa REVISION 5, `probes/vkmoveprobe.cpp`).
    - Faster paths (GPU-shared buffers, overlays, the GPU driver's own scan-out) come later,
      behind the same extension.
 3. **The loader and headers** get the `renku` platform, following QNX Screen. Their
@@ -342,16 +402,37 @@ inherited name, until RenkuOS's toolchain has an identity of its own (below).
    the toolchain change later doesn't touch their code.
 4. **winerenku.drv** gets `dlls/winerenku.drv/vulkan.c`, a `pVulkanInit` returning four
    `vulkan_driver_funcs` (`include/wine/vulkan_driver.h:359`), as `winemac.drv/vulkan.c`
-   does in 119 lines.
-   - `vulkan_surface_create` gives the extension the child view that patch 19 already
-     makes for OpenGL (`be_layer_create`). The existing `client_surface` code
-     (`dlls/winerenku.drv/opengl.c:277`) already moves and resizes that view.
-   - `map_instance_extensions` pairs `VK_KHR_win32_surface` with the RenkuOS extension.
-   - With no extension present, Wine behaves as it does today.
-   - **check:** clipped windows. win32u passes an `hdc` when the client area is offscreen
-     (`include/wine/gdi_driver.h:265`). Patch 19 uses that GDI path for GL. For Vulkan the
-     frame would have to be read back first; until then, Vulkan in a clipped window may be
-     unsupported.
+   does in 119 lines. **Done in REVISION 3, patches 33 and 34**, with patch 35 (§2.3).
+   - **The view.** A Vulkan surface is made for one `BView` and keeps it until it is
+     destroyed, while a window's `BWindow` comes and goes, so an OpenGL layer (which is
+     created and deleted with its window, and addressed by id) cannot be it. The client
+     surface of a Vulkan surface gets a view of its own for its whole life (`be_vk_view`,
+     `be_window.cpp`), owned by no window: attached to the top-level's `BWindow` as a child
+     of its surface view, moved and resized there with the window's client area, detached
+     when there is no `BWindow` (a hosted window), when the client area is empty, and when
+     the window is destroyed. A `BWindow` that goes detaches its Vulkan views first, so Mesa
+     never sees a freed view, and `BHandler::LockLooperWithTimeout` checks that the looper
+     is still valid (`BLooper::_Lock`, `src/kits/app/Looper.cpp`), so a view moving between
+     windows is safe for the presenting thread. The view is reference counted between its
+     owner and the window that holds it. Messages name it by an id, never by its address:
+     a window takes its reference by looking the id up among the live views, so a message
+     that is never handled holds nothing and one that comes after the view has gone finds
+     nothing. Attaching, moving and detaching wait for the window's looper, so the view is
+     in place before the next present; an attach that did not take (another window has not
+     got to its detach yet, or the window did not answer within a second) is asked for again
+     at the next present, since win32u updates the client surface before each one.
+   - **Only this team's messages** (patch 35). A window drops the driver's own messages when
+     they come from another team (`BMessage::IsSourceRemote()`), since some carry addresses.
+     Not a guard against a program set on harm, which can forge the reply team or debug the
+     team, but against one that sends messages it does not know.
+   - `map_instance_extensions` pairs `VK_KHR_win32_surface` with `VK_RENKU_surface`, which
+     winevulkan knows from `winevk.xml` (patch 33), unexposed: Windows programs do not see it.
+   - With no `vkCreateSurfaceRENKU` in the loader, `pVulkanInit` returns
+     `STATUS_NOT_IMPLEMENTED` and win32u keeps its headless surfaces, as before.
+   - **Clipped windows.** win32u passes an `hdc` when the client area is offscreen
+     (`include/wine/gdi_driver.h:265`), and patch 18 draws GL frames through it. Mesa's frames
+     cannot be read back for that, so the Vulkan view stays when something clips the client
+     area, and then covers whatever Win32 window overlaps it.
 
 ## 5. Order of work
 
@@ -375,8 +456,8 @@ E change this port.
   which `mesa_eglvnd` replaces) and this port's package, which requires `libosmesa`.
   `BGLView` programs work on the new libGL (§2.1).
 - **B. `VK_RENKU_surface`:** the extension, as patches to Vulkan-Headers and Vulkan-Loader,
-  until its registration with Khronos (§3.5) is accepted; until then extension number 734 is
-  provisional. **Done 2026-11-24** (§4.1): the headers are generated with Vulkan-Docs' own
+  until Khronos publishes it (§3.5); its number, 735, is registered. **Done 2026-11-24** (§4.1),
+  renumbered from the provisional 734 on 2026-11-26: the headers are generated with Vulkan-Docs' own
   scripts from a `vk.xml` with the extension, and differ from 1.4.369 only by it; the
   loader's surface code is generated too, and the generator reproduces its committed files
   exactly from the unpatched registry, so the diff is the extension alone.
@@ -390,7 +471,10 @@ E change this port.
   REVISION 17, 2026-11-21** (§3.4): on the default display, not the surfaceless one, and with
   four fixes to Mesa's EGL driver.
 - **E. Wine Vulkan:** `winerenku.drv/vulkan.c`, and the extension in winevulkan
-  (`make_vulkan`). Gates:
+  (`make_vulkan`). **Done in REVISION 3, 2026-11-24** (§2.3, §4.4): every gate passes, V4 with a
+  DXVK build that has DXVK's fix 84383189 (the 3.1.1 release shows a back buffer that was only
+  cleared as uncleared, DXVK's bug). Retested on the renumbered packages, in the build VM and
+  on bare metal, 2026-11-26. Gates:
 
   | Gate | What has to work |
   |---|---|

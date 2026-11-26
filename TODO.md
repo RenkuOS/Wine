@@ -4,7 +4,7 @@ What could be done to improve the port, grouped by area, most useful first withi
 Each item says why it matters, and where the work goes when that is known. Items marked
 **check** describe a gap that hasn't been confirmed yet. Look before starting on one of those.
 
-State as of 2026-11-22: Wine 11.22, REVISION 2, 64-bit Windows programs only. Facts about
+State as of 2026-11-26: Wine 11.22, REVISION 3, 64-bit Windows programs only. Facts about
 the build come from that build's `config.h`, its `config.log`, and the libraries its unix
 modules link (`objdump -p`).
 
@@ -82,14 +82,14 @@ Planned in [docs/VULKAN-PLAN.md](docs/VULKAN-PLAN.md), written against Mesa 26.3
   recipe). This port's OpenGL moved from OSMesa to EGL in REVISION 17 (patch 18; plan §3.4,
   §5 D). Still to do: get them into RenkuOS's repositories, so that REVISION 17 installs
   anywhere.
-- [ ] **Vulkan presentation, so DXVK and vkd3d-proton can work.** Mesa has no Vulkan window
-  system for RenkuOS, so lavapipe offers no `VK_KHR_swapchain`, and DXVK requires it. The plan:
-  - a RenkuOS surface extension, `VK_RENKU_surface`, registered with Khronos;
-  - a RenkuOS back end in Mesa's WSI, `wsi_common_renku.cpp`;
-  - the platform added to the Vulkan loader;
-  - `winerenku.drv/vulkan.c` in this port.
-
-  lavapipe 26.3.1 already has the features DXVK and vkd3d-proton require (plan §3.3).
+- [x] **Vulkan presentation, so DXVK and vkd3d-proton can work.** Done in REVISION 3 (patches
+  33–35), with `VK_RENKU_surface` (number 735, registered with Khronos on 2026-11-25), a
+  RenkuOS back end in Mesa's WSI and the platform in the Vulkan loader, in the RenkuOS
+  graphics ports (loader 1.4.369 REVISION 3, Mesa 26.3.1 REVISION 5). Vulkan, wined3d's Vulkan
+  renderer, Wine's d3d12, vkd3d-proton and DXVK present into windows (plan §2.3). Still to do:
+  those graphics ports in RenkuOS's repositories (above); a DXVK release with DXVK's fix
+  84383189, without which a back buffer that was only cleared shows as never cleared; Khronos
+  publishing the extension's interface, after which patch 33's `winevk.xml` addition goes.
 - [ ] **Hardware OpenGL and Vulkan.** Needs GPU drivers for Mesa, which expects Linux's DRM
   interface, and Zink in Mesa's EGL driver for RenkuOS. Long-term RenkuOS work (plan §5 F).
 

@@ -91,10 +91,17 @@ Do not re-derive or contradict them without new evidence.
   Mesa removed OSMesa in 25.1.
 - The Vulkan loader RenkuOS ships exposes no surface extensions, so there is no WSI and no
   DXVK. lavapipe 26.3.1 has every feature DXVK and vkd3d-proton ask of a driver. With the
-  loader 1.4.369 REVISION 2 and Mesa 26.3.1 REVISION 4 built for RenkuOS (not in its
+  loader 1.4.369 REVISION 3 and Mesa 26.3.1 REVISION 5 built for RenkuOS (not in its
   repositories yet), the instance offers `VK_RENKU_surface`, a surface for a `BView`, and
   lavapipe offers `VK_KHR_swapchain`; a native program presents with it
-  (`docs/probes/vksurfaceprobe.cpp`, `docs/VULKAN-PLAN.md` §2.2). Wine does not use it yet.
+  (`docs/probes/vksurfaceprobe.cpp`, `docs/VULKAN-PLAN.md` §2.2). Khronos registered the
+  extension's number, 735 (structure type 1000734000), on 2026-11-25; the loader's REVISION 2
+  and Mesa's REVISION 4 used the provisional 734 and do not work with Wine's surfaces. Since
+  11.22 REVISION 3 (patch 34) Wine maps `VK_KHR_win32_surface` to it: Vulkan, wined3d's
+  Vulkan renderer, Wine's d3d12, vkd3d-proton and DXVK present into windows
+  (`docs/probes/vkwin32probe.c`, `docs/VULKAN-PLAN.md` §2.3). DXVK 3.0 to 3.1.1 show a back
+  buffer that was only cleared before `Present` as never cleared, on any system: DXVK's bug,
+  fixed by its commit 84383189, in no release yet.
 - `PFD_TYPE_RGBA` is 0 and is not the WGL pixel-type enum; use `WGL_TYPE_RGBA_ARB`.
 - Cross-team BView embedding does not exist, and Wayland cannot position a plug-in window.
   Never propose XEmbed-style reparenting.
