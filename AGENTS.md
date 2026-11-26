@@ -1,7 +1,7 @@
 # Working on renku-wine-port
 
 Rules and workflow for anyone changing this port, person or coding agent. They are binding for
-every change. README.md has the patch table, the build steps and the history; this file says
+every change. README.md has the build steps and the history, PATCHES.md the patch table; this file says
 how to work.
 
 ## What this repo is
@@ -78,9 +78,30 @@ Sources of truth:
 Verified with evidence (`docs/NATIVE-DRIVER-PLAN.md`, `docs/probes/`).
 Do not re-derive or contradict them without new evidence.
 
-- Mesa on this platform has no DRI swrast and no Wayland EGL platform: `eglInitialize` fails.
-  OSMesa gives headless desktop GL 4.5 compatibility (llvmpipe), pure software.
-- The Vulkan loader exposes no surface extensions, so there is no WSI and no DXVK.
+- Mesa 22.0.5, which RenkuOS ships, has no DRI swrast and no Wayland EGL platform:
+  `eglInitialize` fails. Mesa 26.3.1 built for RenkuOS (not in its repositories yet) gives
+  desktop GL 4.6 (compatibility or core) on llvmpipe through EGL, which the driver uses since
+  REVISION 17. Its EGL driver makes window surfaces only on the default (native) display,
+  not the surfaceless one; their native window is a `BitmapHook`, to which every swap hands
+  a `BBitmap`, padded beyond the frame's size, and making that bitmap needs a BApplication.
+  Before its REVISION 3 fixes it lacked `EGL_KHR_create_context_no_error`, which win32u
+  requires, ignored context attributes and crashed on pbuffers (`docs/probes/eglhookprobe.cpp`,
+  `docs/VULKAN-PLAN.md` §3.4). Neither Mesa has a Wayland EGL platform.
+  On 22.0.5, OSMesa gives headless desktop GL 4.5 compatibility (llvmpipe), pure software.
+  Mesa removed OSMesa in 25.1.
+- The Vulkan loader RenkuOS ships exposes no surface extensions, so there is no WSI and no
+  DXVK. lavapipe 26.3.1 has every feature DXVK and vkd3d-proton ask of a driver. With the
+  loader 1.4.369 REVISION 3 and Mesa 26.3.1 REVISION 5 built for RenkuOS (not in its
+  repositories yet), the instance offers `VK_RENKU_surface`, a surface for a `BView`, and
+  lavapipe offers `VK_KHR_swapchain`; a native program presents with it
+  (`docs/probes/vksurfaceprobe.cpp`, `docs/VULKAN-PLAN.md` §2.2). Khronos registered the
+  extension's number, 735 (structure type 1000734000), on 2026-11-25; the loader's REVISION 2
+  and Mesa's REVISION 4 used the provisional 734 and do not work with Wine's surfaces. Since
+  11.22 REVISION 3 (patch 34) Wine maps `VK_KHR_win32_surface` to it: Vulkan, wined3d's
+  Vulkan renderer, Wine's d3d12, vkd3d-proton and DXVK present into windows
+  (`docs/probes/vkwin32probe.c`, `docs/VULKAN-PLAN.md` §2.3). DXVK 3.0 to 3.1.1 show a back
+  buffer that was only cleared before `Present` as never cleared, on any system: DXVK's bug,
+  fixed by its commit 84383189, in no release yet.
 - `PFD_TYPE_RGBA` is 0 and is not the WGL pixel-type enum; use `WGL_TYPE_RGBA_ARB`.
 - Cross-team BView embedding does not exist, and Wayland cannot position a plug-in window.
   Never propose XEmbed-style reparenting.
@@ -107,12 +128,12 @@ Do not re-derive or contradict them without new evidence.
   identical to the previous revision's are the symptom, not reassurance.
 - **Upstream Wine is not forked.** Patches change upstream files minimally and never delete
   them (§6), so the set still rebases onto each Wine release.
-- **Credit the HaikuPorts patches.** The first patches are HaikuPorts' (on 11.21: 1 by X512;
+- **Credit the HaikuPorts patches.** The first patches are HaikuPorts' (on 11.22: 1 by X512;
   `tools/status.sh` lists the authors by patch). Their `From:` lines are the
   licence's attribution trail: keep them, and never fold their work into a local patch. They
   are not frozen, though: a hunk or a whole patch this port does not need (one for a driver
   it does not build, say) may be dropped, or a better way taken. The patch then keeps its
-  author, its commit body says what was removed and why, and the README's *Dropped* section
+  author, its commit body says what was removed and why, and PATCHES.md's *Dropped* section
   lists it. Anything still used from them stays credited.
 - **Local patches carry a real author**, never a placeholder: check
   `git log --format='%h %an <%ae> %s' pristine-<version>..HEAD` in the dev tree.
@@ -156,8 +177,8 @@ applies the patchset on a new branch in a worktree beside the dev tree, and prin
 driver interfaces changed (`WINE_GDI_DRIVER_VERSION` and the others, win32u, the reference
 drivers winemac.drv and winewayland.drv): `winerenku.drv` follows those. Resolve conflicts
 there, then `tools/rebase.sh --finish <version>` writes the recipe and the patchset. Build it
-cleanly, test, update the README's patch table and history, commit. README.md, *Moving to a
-new Wine release*, has the details.
+cleanly, test, update the patch table in PATCHES.md and the README's history, commit.
+README.md, *Moving to a new Wine release*, has the details.
 
 ## 5. Honest reporting
 
@@ -166,7 +187,7 @@ new Wine release*, has the details.
 - GUI behaviour is verified by a person running it on RenkuOS. Report what was run and what was
   seen, and by whom.
 - When a patch is dropped, deferred or known broken, record it in its commit message and in the
-  README table, not only in conversation.
+  patch table (PATCHES.md), not only in conversation.
 
 ## 6. Scope and provenance
 

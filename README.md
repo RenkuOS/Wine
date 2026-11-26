@@ -3,7 +3,7 @@
 > This repository is the source of the `wine` package for RenkuOS. Built packages are on its
 > [Releases](https://github.com/RenkuOS/Wine/releases) page.
 
-Patches for **Wine 11.21** on RenkuOS, built as a port with `haikuporter`. They give Windows
+Patches for **Wine 11.22** on RenkuOS, built as a port with `haikuporter`. They give Windows
 programs native RenkuOS windows through a new graphics driver, `winerenku.drv`, and fix what
 kept Windows programs, installers and Winelib modules from working on RenkuOS: the loader,
 thread signals, wineserver, xattrs, C++ static constructors in Winelib modules, and more (the
@@ -19,11 +19,9 @@ and coding agents alike. `tools/` has the scripts it describes.
 > keyboard and mouse input, and the windows can be moved, resized, minimized, zoomed and
 > closed. Keys type what the RenkuOS keymap says, AltGr included. The pointer stays RenkuOS's
 > own arrow. Text copied in a Windows program pastes into RenkuOS programs and the other way
-> round. OpenGL, and with it Direct3D through wined3d, renders in software with OSMesa
-> (llvmpipe) inside the driver. Not yet: accent (dead) keys, images on the clipboard.
-> configure runs `--without-wayland --without-x --without-opengl`: `--without-opengl` keeps
-> win32u away from libEGL, whose setup hangs explorer on RenkuOS; the driver's OSMesa has its
-> own check. winewayland.drv is not built. The last Wayland-based package,
+> round. OpenGL, and with it Direct3D through wined3d, renders in software (llvmpipe) through
+> Mesa's EGL driver for RenkuOS, which needs Mesa 26.3.1 built for RenkuOS (see *Installing*). Not yet: accent (dead) keys, images on the clipboard.
+> configure runs `--without-wayland --without-x`. winewayland.drv is not built. The last Wayland-based package,
 > Wine 11.19 REVISION 4, is tagged `v11.19-4`.
 
 **This repository is the source of truth for these patches.** Nothing else is authoritative:
@@ -36,9 +34,9 @@ downloads the upstream tarball (checksum pinned in the recipe) and applies the p
 
 ```
 app-emulation/wine/            drop-in replacement for the haikuports port directory
-  wine-11.21.recipe            REVISION=10
+  wine-11.22.recipe            REVISION=3
   patches/
-    wine-11.21.patchset        the 32 patches below (this is the deliverable)
+    wine-11.22.patchset        the 35 patches in PATCHES.md (this is the deliverable)
   additional-files/
     wine.rdef.in               Deskbar icon/version resource template
 tools/                         scripts for maintaining the port (settings: tools/local.conf.example)
@@ -51,108 +49,20 @@ tools/                         scripts for maintaining the port (settings: tools
   common.sh                    shared settings, sourced by both
 docs/
   NATIVE-DRIVER-PLAN.md        design, probes and gates for the native driver (winerenku.drv)
+  VULKAN-PLAN.md               current Mesa and Vulkan on RenkuOS, and Vulkan for Wine
   probes/                      standalone programs establishing the plan's facts
 attic/                         kept for reference, not built
   winerenku-cursor-shapes.diff Windows cursor shapes for winerenku.drv, not applied
 .claude/                       Claude Code hooks that run tools/status.sh and tools/check.sh
+PATCHES.md                     every patch, why it exists, and what each rebase dropped
 AGENTS.md                      the rules and workflow, for people and coding agents
 TODO.md                        what could make Wine better on RenkuOS
 ```
 
 ## The patchset
 
-Thirty-one patches. **1 is from the upstream port** (see *Licensing and credit*), with its original authorship preserved in its
-`From:` line. **2–31 are local.**
-
-| # | Patch | Author | Why |
-|---|---|---|---|
-| 1 | 11.8 patches | X512 | upstream — the bulk of the port. Rebased onto 11.19 and then 11.21; the rebase notes are in the commit body. Its hunks for drivers this port does not build (winewayland, winex11, and configure's winewayland check) were dropped in REVISION 8, as was the patch that only supplied a header to them, and its fault dump in the SIGSEGV and SIGABRT handlers in REVISION 9; see *Dropped in the 11.21 rebase*.
-| 2 | Run static initializers in Winelib modules | local | Winelib modules never ran their C++ static constructors, so a C++ Winelib module (a plug-in bridge's Wine side, for example) started with uninitialised globals. |
-| 3 | loader: find the loader path via `find_path()` | local | RenkuOS has no `/proc`, so `get_self_exe()` returned NULL and the loader resolved `argv[0]` relative to the current directory — a bare `wine` from `PATH` failed with `could not load ntdll.so`. Fixed with `find_path(B_FIND_PATH_IMAGE_PATH)`. |
-| 4 | dxgi: wait for a refresh interval in `IDXGIOutput::WaitForVBlank()` | local | `WaitForVBlank()` was a stub printing a FIXME and returning `E_NOTIMPL` immediately. JUCE 8's Direct2D renderer drives all repainting from a dedicated thread that calls it in a loop, so with no wait that thread spun — measured at 62,024 calls in ~25 s, saturating a core — and the editor rendered one frame then never responded to input again. Now sleeps to the next refresh-interval boundary. Not specific to RenkuOS: the same gap is why these plug-ins are reported as needing DXVK on Linux, DXVK shipping its own DXGI with a real vblank wait. |
-| 5 | sechost: report no failure actions in `QueryServiceConfig2W` | local | `services.exe` keeps no failure actions, and `QueryServiceConfig2W` failed with `ERROR_INVALID_LEVEL` for them. WiX's ServiceConfig custom action (used by iLok's PACE License Support installer) reads them before setting them and aborts the whole install when the query fails. Now reports what Windows reports for a service with none: the structure, zeroed. Not specific to RenkuOS. |
-| 6 | msiexec, rundll32: declare Windows 10 compatibility in their manifests | local | Without a `supportedOS` list, Wine reports Windows 8 to the process an MSI custom action runs in, as Windows does. Installers that check for Windows 10 there (iLok's PACE License Support) refuse to install. Adds the same list Windows' own `msiexec.exe`/`rundll32.exe` carry. Not specific to RenkuOS. On a kernel without LDT support these two only help 64-bit installers, since 32-bit Windows programs need patch 10 and a kernel with LDT support. |
-| 7 | server: detach asyncs from a queue before terminating them in `free_async_queue()` | local | wineserver aborted (`release_object: obj->refcount`) every time a prefix shut down, so registry changes since the last 30-second periodic save were lost — `wine regedit file.reg` never persisted, which broke licences kept in the registry (MachineGuid, per-plugin IDs) — and each crash orphaned the prefix's `services.exe`. When an APC cannot be delivered, `async_terminate()` completes the async through `async_set_result()`, which unlinked it and dropped the queue's reference while `free_async_queue()` still held it, and `free_async_queue()` then dropped it again. On RenkuOS delivery always failed (before patch 8) for a thread not already waiting, because the client reports no Unix thread id (`get_unix_tid()` returns -1) and wineserver cannot signal it; `services.exe` closing its listening `svcctl` pipe at shutdown hits this every time. Not specific to RenkuOS in itself. |
-| 8 | ntdll, server: deliver signals to specific threads | local | `get_unix_tid()` had no branch for this OS and returned -1, so wineserver could never signal one thread: an APC queued to a thread that was not already waiting was destroyed and the pending I/O completed with `STATUS_ALERTED`. Named-pipe readers saw `ERROR_ALERTED` — WiX Burn's engine and UI lost their pipe (`0x800702e3`). Reports `find_thread(NULL)` and signals with `send_signal()`. Also removes the trigger of patch 7's crash. |
-| 9 | winegcc: do not link with `-ldl` | local | RenkuOS has no `libdl` (`dlopen` is in libroot), so every Winelib link failed unless a hand-made empty `libdl.a` stub was installed. |
-| 10 | ntdll: support WoW64 (32-bit code) | local | 32-bit Windows code needs a 32-bit code selector and a per-thread `%fs` segment for its TEB; every 32-bit program exited with "No LDT support on this platform". Uses new `arch_thread_control()` calls (`THREAD_SET_LDT_ENTRY`, `THREAD_SET/GET_FS_BASE`, `THREAD_GET_GS_BASE`) that **only a locally built kernel provides** (per-team LDT, FS/DS/ES kept per thread, FS saved across signals); FreeBSD's model. On a stock kernel 32-bit programs exit with "No LDT support in this Haiku kernel" and 64-bit ones are unaffected. (Through REVISION 8 the check expected `B_BAD_HANDLER`, but the kernel answers `B_NAME_NOT_FOUND`, so on RenkuOS 32-bit programs hung instead of exiting; REVISION 9 exits on any failure.) Enables the iLok PACE installer's 32-bit parts (Bonjour, custom actions) and 32-bit installers in general. |
-| 11 | ntdll, server: use the xattr functions from libgnu | local | Patch 1 disabled `HAVE_SYS_XATTR_H`, so reparse points (Windows symbolic links) failed with `ENOSYS`. Wine Mono's installer creates symlinks (`CREATELINKS64`, error 1603), so Mono never installed and every .NET custom action failed — iLok's License Support MSI with `0x80070643`. configure now finds `fgetxattr` in libgnu, which maps xattrs to BFS attributes. |
-| 12 | ntdll, server: support hardware breakpoints | local | Copy protection (PACE/iLok: Neural DSP, Toontrack and others) points Dr0–Dr3 at a probe with `SetThreadContext` and expects `EXCEPTION_SINGLE_STEP` when it runs; a probe that does not trap marks the process as tampered and the licence check fails later ("no activation", or `LoadLibraryW` "DLL initialization failed" for a plug-in). The server cannot set debug registers on RenkuOS (no ptrace), so each thread loads its own through `THREAD_SET_DEBUG_REGISTERS`, which **only the locally built kernel provides**; `trap_handler` reports DR6 with the reserved bits set, as Windows does, which PACE checks. On a stock kernel the breakpoints are ignored with a warning. (Developed as "patch 18" in the 11.19 numbering; an SMBIOS patch numbered 17 there was dropped because it changed the hardware IDs licences are bound to.) |
-| 13 | winerenku.drv: add a native RenkuOS (Be API) graphics driver | local | **Work in progress, stage 1 of the plan.** Every other Wine port for Haiku-family systems draws through Wayland, which on RenkuOS is an in-process server that turns the protocol back into BWindows. This driver uses the Be API directly: each shown top-level window gets a BWindow (titled for `WS_CAPTION` windows, so RenkuOS draws the tab and frame; borderless otherwise), Wine's window surface is copied into a `B_RGB32` BBitmap, and the screen is reported from `BScreen`. The BApplication starts on its own thread the first time it is needed, and every Be thread starts with Wine's signals blocked (without that, the sigprobe test shows a SIGINT killing a window's thread). configure builds it on Haiku and fails if the Be headers are missing; `--without-renku` turns it off. Verified: notepad opens in one native window and draws correctly (title, menu bar, edit area, caret). **Not done yet:** keyboard and mouse input, focus, moving/resizing/closing, the Deskbar-free work area, window shapes and layering, OpenGL (patch 18). A crash on a Be thread freezes that thread silently. |
-| 14 | explorer: try the RenkuOS driver first | local | explorer loads the first driver in `default_driver` that exists; `renku` now comes first. explorer is Windows (PE) code and cannot test `__HAIKU__`, but it does not need to: where `winerenku.drv` is not built the load fails and the next name is tried, as `mac` already is everywhere but macOS. The RenkuOS port builds no other driver, so there `renku` is the only one; the rest of the list is upstream's, left as it is. |
-| 15 | winerenku.drv: keyboard and mouse input, activation, and the decorator | local | **Work in progress, stage 2 of the plan.** Be threads cannot call Wine, so they queue events and one Wine thread passes them to win32u. Mouse input flushes the moves win32u holds back (without that, a drag reached the program only on release). Keys are sent as scancodes, from a table generated from RenkuOS's own scancode map, and are taken before BWindow's shortcuts (Command+Q, Control+Tab, Print Screen), so programs get them all. RenkuOS activations become Wine's foreground window and the other way round, without the two undoing each other; menus and tooltips, including JUCE's unowned ones, never take the focus. The decorator's close, minimize, zoom and resize follow the window style and become Wine's system commands, and moves and resizes are read back from the window. Also: a resized window keeps its picture until Wine has painted the new one, and click-through layered windows (drop shadows) are not shown, since RenkuOS cannot blend windows. Verified on notepad and Amped - Roots. The pointer stays RenkuOS's own arrow; programs' cursor shapes are not used, by choice. **Not done yet** (keyboard layouts: patch 16): showing a normal window without activating it, a work area that leaves out the Deskbar, Deskbar "Quit". |
-| 16 | winerenku.drv: keyboard layout from the RenkuOS keymap | local | **Work in progress, stage 2 of the plan.** Without it win32u typed with its US tables whatever the RenkuOS keymap was: on German the Z key typed y and there was no AltGr. The driver now builds Wine's layout tables from the keymap in Keymap preferences, as winewayland does from xkb. Letters, digits and the + , - . keys get the virtual key of their character (so Ctrl+Z is the key marked Z), other keys keep their US one where free. Characters come from the keymap's normal, Shift, Caps Lock and Option tables. When the keymap makes Right Alt an Option key (German, French, US-International), Right Alt is sent as Windows sends AltGr, Left Ctrl + Right Alt. Verified with [docs/probes/kbdprobe.c](docs/probes/kbdprobe.c) on the US, US-International, German and French keymaps, and by typing in notepad on US-International (AltGr characters, Alt+F, Ctrl shortcuts). **Not done yet:** accent (dead) keys type the accent at once, since win32u's tables have no dead keys; a keymap change applies to programs started after it. |
-| 17 | winerenku.drv: text clipboard, both ways | local | **Work in progress, stage 2 of the plan.** Wine's clipboard and RenkuOS's were separate. The driver now gives explorer's clipboard manager window its window procedure, as winemac does: a looper watches RenkuOS's clipboard and puts new text on Wine's as `CF_UNICODETEXT`, and text a Windows program copies goes to RenkuOS's as `text/plain` UTF-8 (a copy of anything else empties it, as on Windows). Line ends become CR LF and LF. Verified in the build VM between notepad and StyledEdit, both ways, from the menus and with Alt+C / Ctrl+C / Ctrl+V. **Not done yet:** images and other formats; non-ASCII text and line ends not checked yet. |
-| 18 | winerenku.drv: OpenGL through OSMesa | local | **Work in progress, phase 6 of the plan.** Mesa on RenkuOS has no EGL platform Wine can use, so there was no GL, and wined3d could create no Direct3D device: GL- and D3D-drawn plug-in editors stayed blank. The driver now renders GL with OSMesa (llvmpipe, desktop GL 4.5 compatibility or core) into memory. A GL window that nothing clips shows its frames in a view of its own in its top-level's BWindow, which app_server draws at once, so a plug-in editor's GL child window draws straight into its native window; one that something clips (an overlapping window, DPI scaling) has its frames drawn into it with GDI, which clips them and reaches the screen with the window's next flush, up to 50 ms later. The GL half is the backend of 11.19's patch 8, moved out of winewayland.drv. configure looks for OSMesa separately from `--with-opengl` and fails without it (`--without-osmesa` turns it off); the recipe declares `devel:libosmesa` and `lib:libosmesa`. Verified in the build VM with [docs/probes/glprobe.c](docs/probes/glprobe.c) and [docs/probes/d3dprobe.c](docs/probes/d3dprobe.c), checked on the screen by [docs/probes/screencheck.cpp](docs/probes/screencheck.cpp): GL contexts, the test pattern the right way up and the right colours, a GL child window in place, the GDI fallback under an overlapping window (which stays on top), the last frame of a burst left on screen, a resize, D3D9 and D3D11 devices presenting the right colours. **Not done yet:** a real plug-in editor, the mouse over a GL view (same code as elsewhere, untested by hand), bare metal. |
-| 19 | winerenku.drv: show a window in a view of another program | local | **Work in progress, phase 7 of the plan.** A plug-in host could not show a bridged plug-in's editor inside its own window: app_server lets a program create views only in its own windows (`ServerWindow::_CreateView`), so the editor opened as a second window. A top-level window can now ask for the driver's *hosted mode* with the window property `__wine_renku_hosted`, set before it is first shown: it then gets no BWindow, the driver sets `__wine_renku_team` on it, and another program (the host) shows it in a view of its own. The protocol is `dlls/winerenku.drv/renku_host.h`, plain C so that a host can carry a copy: BMessages to and from the process's BApplication; the pixels in a `B_CLONEABLE_AREA` that the host clones, with each changed rectangle announced and acknowledged before the next (sends never wait, so a host that stops reading costs frames, not a Win32 thread); the host's mouse, wheel, keys and focus taken as the driver's own input; the host's position on screen applied to the window, so the program's own popups and dialogs, which keep their BWindows, open in the right place. A GL child of a hosted window takes the GDI path. Windows without the property are not affected. Verified in the build VM with [docs/probes/hostprobe.c](docs/probes/hostprobe.c) and its native host [docs/probes/hostprobe_host.cpp](docs/probes/hostprobe_host.cpp), 20/20 three times, checked on screen with screencheck; killing either side leaves the other running; glprobe and d3dprobe unchanged. **Not done yet:** Direct3D in a hosted window, dead keys and IME through a host, owner ties for its dialogs, HiDPI. |
-| 20 | winemediakit.drv: a Media Kit audio driver (playback) | local | The only audio driver built was wineoss, which needs the OSS devices of the `opensound` package. Without them mmdevapi loaded no driver: programs had no sound, and some aborted on mmdevapi's `assert(!status)`. Each stream is now a `BSoundPlayer` node connected to the system mixer, named after the program, so it shows in the mixer like a native program; the mixer converts and resamples, so every shared-mode format plays at any rate. Built like winecoreaudio, whose AudioUnit callback has the same shape. Exclusive mode came with patch 24; MIDI and aux report no devices. See *Audio*. |
-| 21 | winemediakit.drv: capture through `BMediaRecorder` | local | There was no capture endpoint. The default audio input now is one, recorded in its own format and converted to the program's (rate by linear interpolation). `BMediaRecorder::Connect(format)` would have recorded the system mixer's output, so the driver connects to `GetAudioInput()`'s node. |
-| 22 | mmdevapi: try the Media Kit driver first | local | Puts `mediakit` at the head of mmdevapi's default list. mmdevapi is PE code, so `__HAIKU__` cannot select it; where the driver is not built it fails to load and the next name is tried. It reports `Priority_Preferred` while media_server runs, so it wins over any other driver built (wineoss was, until REVISION 16). |
-| 23 | winemediakit.drv: lower the latency of shared streams | local | An amplifier simulator in its low-latency mode was audibly late. The player's buffers were one 10 ms period, and the player node schedules each one three quarters of its length ahead; they now have the system mixer's buffer length. The minimum period is 2 ms instead of 5 ms (what `IAudioClient3` low-latency streams get). Events follow the frames the node takes or sends, counted in its callbacks, instead of a timer of this machine's clock. Through the mixer at 192 kHz, a silent player reported 20.7 ms with 10 ms buffers and 14.0 ms with 1 ms buffers. |
-| 24 | winemediakit.drv: exclusive streams straight to the sound card | local | Exclusive mode was refused. An exclusive stream now plays to the free jack of the card port that the system mixer plays into, in the card's own format (multi_audio's jacks take only that; it keeps a free jack per port and adds what several jacks play, so other programs keep playing). The stream has the card's rate and channels, in any sample format the driver converts; event-driven, the ring holds two periods. Capture takes the input's own rate and channels. The minimum period is never less than the device's buffer. Straight to the card, a silent player reported 8.45 ms. |
-| 25 | mmdevapi: let winemediakit.drv take event-driven exclusive streams | local | Since upstream commit 2d55bd5d, mmdevapi refuses every event-driven exclusive stream for every driver (`AUDCLNT_E_DEVICE_IN_USE`, a FIXME), which is how audio programs use exclusive mode. The check is skipped when the driver loaded is `winemediakit.drv`, which double-buffers such streams itself; every other driver keeps upstream's refusal. |
-| 26 | winemediakit.drv: an exclusive stream may have fewer channels than the device | local | A program that uses only the first input of a stereo interface opens a one-channel exclusive capture stream, and older JUCE versions try no other channel count: the input failed with "Couldn't open the input device!". An exclusive stream may now have up to the device's channel count; they are its first channels (client channel n is input n, so a mono stream is the first input alone), and the card's other channels play silence. |
-| 27 | server: set thread priorities on Haiku | local | `apply_thread_priority()` had no Haiku version, so every Wine thread ran at `B_NORMAL_PRIORITY`, an audio program's time-critical thread level with its GUI. NT priorities [1,15] now map to the time-shared range [1,20] (normal 10, time-critical 20); realtime NT priorities are treated as 15, as on Linux, because Wine grants the realtime class to any process and JUCE sets it, which would put its GUI there too. A thread in the real-time band is left alone. The calls are in a new `server/haiku.c`: the server has functions named like the kernel's. |
-| 28 | avrt: MMCSS audio tasks get a real-time priority on Haiku | local | `AvSetMmThreadCharacteristics()` was a stub. A thread registered as "Audio", "Capture", "Playback" or "Pro Audio" now runs at `B_REAL_TIME_DISPLAY_PRIORITY` (100, up to 102 with `AvSetMmThreadPriority`): above every window, under input_server's input thread and the Media Kit's nodes. Other tasks ("Games") are unchanged: a busy-waiting thread in the real-time band would hold a core. A new unix side, which does nothing on other systems. |
-| 29 | winemediakit.drv: the event thread in the real-time band | local | The thread that wakes the client at every period ran at `B_NORMAL_PRIORITY`, between the Media Kit's thread and an audio task's, and could delay it under load. It now runs at 102. |
-| 30 | winemediakit.drv: exclusive streams whose period is not the device's buffer | local | An exclusive stream's buffer is one period, which the device's buffers need not divide. Capture delivered nothing at a period of two input buffers or more (an audio program played silence at 256 frames on a card taking 96 at a time): its buffer was too short for the frame more than a period it waited for. It now holds a period and two input buffers, and needs only the frames a period reads. Render's event now comes when the ring has room for a period, and the ring holds one of the card's buffers more, so the client always has a period to write in, not less than one card buffer. Silence played and input dropped are reported with `WARN`. |
-| 31 | winemediakit.drv: exclusive events in the card's time, capture as the input comes | local | A duplex program woken by its output's events takes, without waiting, what its input has at each (JUCE's WASAPI loop in exclusive mode does). A render event came as soon as the ring had room, so a client a little late got its next one at once, before the input of that period had come: it filled the input with silence and from then on held more input than it took, until the input overflowed (bursts of lost input, tens a second, at 256 and 384 frames on a card taking 96 at a time). Events now keep the card's time: one for each period the card takes once the ring is full, when there is room; at once for a client a period late or more, or when the ring is down to one card buffer; whenever there is room from Start or an underrun until the ring is full. Capture makes the client's periods as the input comes, and its exclusive ring holds two card buffers more. The period after lost input carries `AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY`. |
-
-On RenkuOS, patches 10 and 12 do nothing: its kernel has neither the LDT calls nor
-`THREAD_SET_DEBUG_REGISTERS`, so 32-bit programs exit and
-hardware breakpoints are ignored. Only 64-bit Windows programs run. The kernel side is
-being submitted to [RenkuOS/Source](https://github.com/RenkuOS/Source) separately.
-
-Patch 3 removes the need for the `export WINELOADER=/boot/system/bin/wine` workaround earlier
-Wine builds required in `~/config/settings/profile`: winegcc's generated `.exe` wrapper
-scripts fall back to invoking a bare `wine`, which now works from any directory.
-
-### Dropped in the 11.21 rebase
-
-The 11.21 port drops what only served the Wayland path, or does nothing on RenkuOS:
-
-- **Opensound support** (Ken Mays, was patch 2; dropped in REVISION 16). It pointed
-  `wineoss.drv` at the `opensound` package's headers (`audio/soundcard.h`). Audio goes through
-  the Media Kit (`winemediakit.drv`, patch 20), and `opensound` is not in RenkuOS's package
-  repositories, so wineoss found no device anywhere; the recipe now configures
-  `--without-oss` and no longer lists `opensound` in BUILD_REQUIRES. The patch remains in
-  HaikuPorts' own port.
-- **winewayland: add OSMesa software OpenGL backend** (local, was patch 8). It lived inside
-  `winewayland.drv`, which this port no longer builds. Its backend returned inside the native
-  driver as patch 18, with a new presentation; the facts it
-  rested on and its test gates are in [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRIVER-PLAN.md) §6.
-- **Disable Bluetooth on Beta 5** (Peppersawce, was patch 3). It only acts when
-  `B_HAIKU_VERSION <= B_HAIKU_VERSION_1_BETA_5`; RenkuOS defines
-  `B_HAIKU_VERSION_1_PRE_BETA_7` (`headers/config/HaikuVersion.h`), so it compiled to nothing.
-- **Add Wayland input header** (X512, was patch 1; dropped in REVISION 8). It only supplied
-  `input-event-codes.h` to the winewayland hunks of "11.8 patches", which were dropped with
-  that patch's other hunks for drivers this port does not build: winewayland.drv's
-  `wayland_keyboard.c` and `wayland_pointer.c`, winex11.drv's `Makefile.in`, `bitblt.c` and
-  `keyboard.c` (for xlibe), and configure's `linux/input.h` check for winewayland. Upstream's
-  `#include <linux/input.h>` is a system include, which makedep skips when it cannot find it
-  (`tools/makedep.c`), so nothing needs the header now. "11.8 patches" keeps X512's authorship
-  and records the trim in its commit body; both remain in HaikuPorts' own port.
-- **The fault dump in "11.8 patches"** (X512, dropped in REVISION 9) and **Do not block in the
-  SIGSEGV handler** (local, was patch 4) with it. The dump printed the fault from
-  `segv_handler` and `abrt_handler`, with `printf` inside a signal handler, on every SIGSEGV
-  including the page faults Wine handles itself, then waited on `fgetc(stdin)`; patch 4 only
-  removed that wait. Its `WriteModuleName` reads `Peb->LdrData`, which is not set yet early in
-  process start, so a fault there faulted again inside the handler and spun a core. On a kernel
-  without LDT support every 32-bit process did that (Wine Mono's `installinf-x86.exe`,
-  `syswow64\rundll32.exe` in a prefix update), which hung the prefix update on bare
-  metal. The handlers are upstream's again.
-
-Two upstream changes needed conflict resolution, both in `configure.ac` and recorded in the
-commit bodies: patch 1 (upstream split the Wayland dependency check into one check per
-library; that hunk was later dropped, above) and the opensound patch, then patch 2 (upstream
-now uses `AC_CHECK_MEMBER` for the OSS check; dropped since, above).
-
-### Dropped in the 11.19 rebase
-
-- **Define `get_current_thread_data`** (Peppersawce) — upstream Wine made the function
-  unconditional in wine-11.11, so the patch has nothing left to do.
-- **ntdll: debug — name the faulting caller by scanning the stack** — development
-  instrumentation from the 11.8 GL work, never a fix. It printed to stdout on every fault.
+Thirty-five patches against pristine Wine 11.22: 1 from the upstream port, 2–35 local. Every
+patch, why it exists, and what was dropped in each rebase is in [PATCHES.md](PATCHES.md).
 
 ## Building
 
@@ -165,10 +75,10 @@ cp -a app-emulation/wine/. ~/haikuports/app-emulation/wine/
 
 # 2. Build (about 30 minutes with -j12 in the RenkuOS build VM; builds i386 and x86_64)
 cd ~/haikuports
-haikuporter -y -j8 wine-11.21
+haikuporter -y -j8 wine-11.22
 ```
 
-The package lands in `~/haikuports/packages/wine-11.21-16-x86_64.hpkg`.
+The package lands in `~/haikuports/packages/wine-11.22-3-x86_64.hpkg`.
 
 That plain `haikuporter` build is right for a first build. **Do not rebuild a changed port
 that way:** without `-c`, haikuporter does not re-apply a changed patchset, and the revision is
@@ -187,7 +97,7 @@ runtime_loader: Cannot open file /packages/wine-11.8-8/.self/lib/wine/x86_64-uni
 So a changed port is always built clean, and left alone until it ends:
 
 ```sh
-haikuporter -y -c wine-11.21 && haikuporter -y -j12 wine-11.21   # 19 min in the build VM
+haikuporter -y -c wine-11.22 && haikuporter -y -j12 wine-11.22   # 19 min in the build VM
 ```
 
 That is only needed for a package. Testing a change needs no package at all (below), so a
@@ -206,19 +116,20 @@ payload is unchanged; they are the symptom.
 **Stop the build VM cleanly.** A hard stop loses recently written file data on BFS (a fresh
 hpkg came back zero-filled: `package list` reported "Invalid magic"), but not the older build
 tree. After one, check the recent outputs. If only the package was lost, and the work tree
-was built for the same `REVISION`, `haikuporter -y -j12 wine-11.21` without `-c` makes it again:
+was built for the same `REVISION`, `haikuporter -y -j12 wine-11.22` without `-c` makes it again:
 `flag.build` makes it skip the build. Otherwise build clean.
 
 Build dependencies are declared in the recipe (`BUILD_REQUIRES`/`BUILD_PREREQUIRES`) and include
 llvm21 + clang + lld for the PE cross-build; `haikuporter` will tell you what is missing.
 When installing them by hand with `pkgman`, `devel:libSDL2_2.0` is not found by name on
-RenkuOS: install `libsdl2_devel`. The recipe declares no Wayland, xkb or EGL dependencies:
-nothing built here uses them. It declares OSMesa (`devel:libosmesa`, from `mesa_devel`), which
-the driver's OpenGL needs; configure fails without it.
+RenkuOS: install `libsdl2_devel`. The recipe declares no Wayland or xkb dependencies: nothing
+built here uses them. It declares EGL (`devel:libEGL`, from `libglvnd_devel`), which the
+driver's OpenGL needs; configure fails without it. libglvnd and Mesa 26.3.1 are not in
+HaikuPorts' or RenkuOS's repositories yet (see *Installing*).
 
 ### Iterating without rebuilding everything
 
-`haikuporter` applies `.patchset` files **with git**, so `work-11.21/sources/wine-wine-11.21`
+`haikuporter` applies `.patchset` files **with git**, so `work-11.22/sources/wine-wine-11.22`
 on the build machine is a git repo whose `HEAD^{tree}` is the patchset's tree, and every change
 made in it since is visible to git. `tools/winework.sh` builds the loop on that. Set it up once:
 copy `tools/local.conf.example` to `tools/local.conf` and fill in your dev tree (see
@@ -249,7 +160,7 @@ export WINELOADER=<work tree>/loader/wine
 (`WINEDLLPATH` does *not* work for this: its entries are appended *after* the installed
 directory, so an installed builtin always wins.)
 
-> **`haikuporter -c` deletes `work-11.21/sources/` without warning.** An edit that exists only
+> **`haikuporter -c` deletes `work-11.22/sources/` without warning.** An edit that exists only
 > there is one command from being lost; that has happened twice here. `tools/winework.sh
 > status` lists such edits and `pull` copies them into the dev tree. Every source change
 > ultimately belongs in the patchset (see below).
@@ -257,7 +168,7 @@ directory, so an installed builtin always wins.)
 ### Installing
 
 ```sh
-pkgman install ./wine-11.21-16-x86_64.hpkg
+pkgman install ./wine-11.22-3-x86_64.hpkg
 ```
 
 - **On RenkuOS, build it there.** A package built on RenkuOS requires the build machine's
@@ -265,16 +176,23 @@ pkgman install ./wine-11.21-16-x86_64.hpkg
   RenkuOS's system package is still named `haiku`).
   `haikuporter` bakes the build machine's system revision in as a floor, so an older system
   refuses to install it; newer is fine, as this is a userland package, not a kernel add-on. A
-  package built on another system with the same `wine-11.21-1` label does not install here,
+  package built on another system with the same `wine-11.22-3` label does not install here,
   so do not mix builds in one repository or on one machine.
-  REVISIONs 11 to 16 were built on hrev60072+959 and require at least that. An older RenkuOS
+  REVISIONs 11 to 16 were built on hrev60072+959 and require at least that; 11.21 REVISION 17
+  and 11.22 REVISIONs 1 and 2 were built on hrev60072+1180 (nightly build 95). An older RenkuOS
   updates from the package repository in the
   [nightly release](https://github.com/RenkuOS/Source/releases/tag/nightly)
   (`renkuos-x86_64-repo.tar`): `pkgman install` its `haiku`, `haiku_loader`, `haiku_devel`
   and `haiku_datatranslators` packages (with any new package they require from the same
   tar), then reboot.
-- Runtime dependencies, all pulled from the system repositories automatically. If the target machine is
-  offline, bring them along too.
+- **Mesa 26.3.1 first, from REVISION 17 on.** OpenGL needs libglvnd 1.7.0 and Mesa 26.3.1
+  REVISION 3 or later (`mesa`, `mesa_eglvnd`), which are in no package repository yet: they
+  are the recipes of step A of [docs/VULKAN-PLAN.md](docs/VULKAN-PLAN.md), not yet published,
+  which are to move to [RenkuOS/RenkuOSPorts](https://github.com/RenkuOS/RenkuOSPorts).
+  Install them before this package. Installing Mesa 26 replaces Mesa 22.0.5 and removes `mesa_swpipe`, and
+  with it a Wine package before REVISION 17, which requires OSMesa.
+- Runtime dependencies, all pulled from the system repositories automatically, except libglvnd
+  and Mesa above. If the target machine is offline, bring them along too.
 
   | Declared since | Resolvable | Package |
   |---|---|---|
@@ -283,7 +201,7 @@ pkgman install ./wine-11.21-16-x86_64.hpkg
   | 11.19 REVISION 4 | `lib:libgnutls` | `gnutls` |
   | 11.8 REVISION 10 | `lib:libusb_1.0` | `libusb` |
   | 11.21 REVISION 3 | `lib:libstdc++` | `gcc_syslibs` |
-  | 11.21 REVISION 7 | `lib:libosmesa` | `mesa` |
+  | 11.21 REVISIONs 7–16 | `lib:libosmesa` | `mesa` (22.0.5) |
   | 11.21 REVISION 11 | `lib:libSDL2_2.0` | `libsdl2` |
   | 11.21 REVISION 11 | `lib:libgstreamer_1.0`, `lib:libgstbase_1.0` | `gstreamer` |
   | 11.21 REVISION 11 | `lib:libgstaudio_1.0`, `lib:libgstvideo_1.0`, `lib:libgsttag_1.0` | `gst_plugins_base` |
@@ -292,9 +210,11 @@ pkgman install ./wine-11.21-16-x86_64.hpkg
   | 11.21 REVISION 11 | `lib:libintl` | `gettext_libintl` |
   | 11.21 REVISION 11 | `ffmpeg6` | `ffmpeg6` |
   | 11.21 REVISION 11 | `lib:libkrb5`, `lib:libk5crypto`, `lib:libcom_err`, `lib:libgssapi_krb5` | `krb5` |
+  | 11.21 REVISION 17 | `lib:libEGL`, `mesa_eglvnd` | `libglvnd`, `mesa_eglvnd` (Mesa 26.3.1 REVISION 3 or later) |
 
-  `lib:libosmesa` is what the driver's OpenGL dlopen()s, so haikuporter cannot see it, as with
-  gnutls. REVISION 11 added what the media, controller and login modules use:
+  `lib:libEGL` is what win32u dlopen()s for the driver's OpenGL, and libglvnd in turn loads
+  Mesa's EGL driver (`mesa_eglvnd`), so haikuporter can see neither, as with gnutls; until
+  REVISION 16 that was OSMesa (`lib:libosmesa`). REVISION 11 added what the media, controller and login modules use:
   `winegstreamer.so` links GStreamer and finds its demuxers and decoders in the plugin
   packages at run time; `winedmo.so` links FFmpeg 6's `libavcodec.so.60` (ffmpeg8 also
   provides `lib:libavcodec`, at version 62, so the package is named instead); `winebus.so`
@@ -327,13 +247,13 @@ produced:
 
 ```sh
 # One-time: make the dev tree from this repo: the recipe's tarball (SHA256 checked), committed
-# and tagged pristine-11.21 (tree db03e4c9..., the same as upstream's wine-11.21 tag), then the
-# patchset applied as one commit per patch on branch renku-11.21
+# and tagged pristine-11.22 (tree b30fda2f..., the same as upstream's wine-11.22 tag), then the
+# patchset applied as one commit per patch on branch renku-11.22
 tools/devtree.sh ~/src/wine-renku-dev
 
 # Then, for every change: edit, commit, regenerate, commit the patchset here
-git format-patch --stdout pristine-11.21..HEAD \
-  > /path/to/renku-wine-port/app-emulation/wine/patches/wine-11.21.patchset
+git format-patch --stdout pristine-11.22..HEAD \
+  > /path/to/renku-wine-port/app-emulation/wine/patches/wine-11.22.patchset
 ```
 
 Each commit is one patch, in order. Bump `REVISION` in the recipe whenever the patchset or
@@ -342,8 +262,8 @@ recipe changes — never reuse a published revision.
 To verify a regenerated patchset reproduces the tree it came from:
 
 ```sh
-git worktree add --detach /tmp/verify pristine-11.21
-cd /tmp/verify && git am /path/to/patches/wine-11.21.patchset
+git worktree add --detach /tmp/verify pristine-11.22
+cd /tmp/verify && git am /path/to/patches/wine-11.22.patchset
 git rev-parse HEAD^{tree}   # must equal the dev tree's HEAD^{tree}
 ```
 
@@ -373,7 +293,7 @@ tools/rebase.sh --finish <version>
 It regenerates the patchset, checks that it applies to `pristine-<version>` and reproduces the
 branch's tree, renames the recipe to `wine-<version>.recipe` with the new `CHECKSUM_SHA256` and
 `REVISION="1"`, and replaces the patchset. Nothing is committed: build it cleanly (a new tarball
-needs `haikuporter -c`), test, update the patch table and revision history here, and commit.
+needs `haikuporter -c`), test, update the patch table in [PATCHES.md](PATCHES.md) and the revision history here, and commit.
 
 ## Where things live
 
@@ -385,12 +305,20 @@ needs `haikuporter -c`), test, update the patch table and revision history here,
 
 ## Graphics driver
 
-**The driver is `winerenku.drv` (patches 13 and 15–19), and it is unfinished.**
+**The driver is `winerenku.drv` (patches 13, 15–19, 34 and 35), and it is unfinished.**
 Patch 14 puts it first in explorer's default list (`renku,mac,x11,wayland`,
 `programs/explorer/desktop.c:46`), so a prefix with no `Graphics` setting uses it. Windows
 programs open in native RenkuOS windows, take keyboard and mouse input, and are moved, resized,
 minimized, zoomed and closed with the RenkuOS decorator, and OpenGL and Direct3D render in
-software through OSMesa. What is still missing is listed under
+software through Mesa's EGL driver. Vulkan programs present into their windows through
+`VK_RENKU_surface` (patch 34), which needs the Vulkan loader 1.4.369 REVISION 3 and Mesa
+26.3.1 REVISION 5 of the RenkuOS graphics ports (the loader's REVISION 2 has the extension
+under its provisional number and refuses Wine's surfaces); so do wined3d's Vulkan renderer
+(`renderer=vulkan`), Wine's d3d12, and vkd3d-proton and DXVK installed in a prefix. DXVK
+up to 3.1.1 shows a back buffer that was only cleared before `Present` as never cleared, on
+any system: that is fixed in DXVK by its commit 84383189, in no release yet, so use a DXVK
+build that has it ([docs/VULKAN-PLAN.md](docs/VULKAN-PLAN.md) §2.3 has what works and what
+does not). What is still missing is listed under
 patch 15 above; the stages are in [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRIVER-PLAN.md).
 
 Like every builtin DLL outside prefix creation, the driver loads only if the prefix's
@@ -509,6 +437,14 @@ capture.
 
 ## Revision history
 
+### wine-11.22
+
+| REVISION | Notes |
+|---|---|
+| 1 | The 31 patches of 11.21 REVISION 17 moved to Wine 11.22 with `tools/rebase.sh`. All applied without a conflict, and each changes the same lines as before. The driver interface versions are unchanged (GDI 110, OpenGL 41, Vulkan 48). win32u's OpenGL code changed in two ways that touch patch 18, and neither needs a change to it. The driver hook for a dummy "null surface" is gone: internal contexts are now made current with no surface, which Mesa's EGL driver for RenkuOS supports (`EGL_KHR_surfaceless_context`). A new `UseEGL` setting can turn EGL off, and is on by default. Pristine 11.22 is upstream's `wine-11.22` tree (`b30fda2f`). The patchset applies to it and gives tree `c3044226`, the dev tree's. **Built** clean on the RenkuOS build VM (nightly 95, hrev60072+1180), 2026-11-21: `SONAME_LIBEGL` and `SONAME_LIBVULKAN` in `config.h`, `checkpkg` OK (only `/packages/wine-11.22-1/`), the same requirements as 11.21 REVISION 17. **Installed** there, upgrading 11.21-17: a new prefix created in 24 s, with Wine Mono and the same `err:` lines as on 11.21; glprobe 29/29 (GL 4.6 compatibility and core, about 1,200 to 1,250 frames per second), d3dprobe 8/8 and hostprobe 20/20 (built against the 11.22 work tree), three runs each, checked on screen; audioprobe 60/60 once. **On bare metal**, 2026-11-22 (RenkuOS nightly 95), installed over 11.21-17: an existing prefix updated with `wineboot -u` in 71 s. Plug-in editors in a native VST3 host, checked on screen by hand: Amped Roots and NA 808 draw. Stormblade II (JUCE 8.0.13) stayed black on its first open and drew when opened again; REVISION 2 fixes it. |
+| 2 | Patch 32: DirectWrite's `CreateFontFaceFromHdc()` makes the font file reference from the DOS path of a GDI font's file, not the NT path win32u reports (`\??\Z:\...`). A face made from a GDI font now matches its font in the system collection. Before, `GetFontFromFontFace()` failed for every such face, on Linux too, and a JUCE 8 plug-in editor built DirectWrite's system font set again for each piece of text it could not find a family for: 180 to 280 ms each on RenkuOS, so its first paint did not finish for minutes. `docs/probes/fontprobe.cpp` shows it: before, 0 of 4 lookups pass on bare metal, in the build VM and on Linux (wine-staging 11.21); with patch 32, from the work tree and installed, 4/4 in the build VM. The patchset applies to pristine 11.22 and gives tree `536129ca`, the dev tree's. **Built** clean on the RenkuOS build VM (nightly 95, hrev60072+1180), 2026-11-22: `checkpkg` OK (only `/packages/wine-11.22-2/`), the same requirements as REVISION 1. **On bare metal**, 2026-11-22, installed over 11.22-1: an existing prefix updated with `wineboot -u` in 49 s; fontprobe 4/4. Plug-in editors in a native VST3 host, checked on screen by hand: Stormblade II draws on its first open, after under a second of black, and loads DirectWrite once (before, it loaded it 76 times in 27 s and still showed nothing); Amped Roots and NA 808 still draw. |
+| 3 | Vulkan in windows. Patch 33 adds `VK_RENKU_surface`, the RenkuOS surface extension, to winevulkan (unexposed); patch 34 maps `VK_KHR_win32_surface` to it in `winerenku.drv`, presenting into a view of the window's own; patch 35 has a driver window take its own messages only from its own team. Needs the Vulkan loader 1.4.369 REVISION 3 and Mesa 26.3.1 REVISION 5 of the RenkuOS graphics ports, which carry the extension number Khronos registered (735, Vulkan-Docs #2859). The patchset applies to pristine 11.22 and gives tree `cf18acbf`, the dev tree's. **From the build tree** in the RenkuOS build VM and, as a copy of the 11.22 REVISION 2 package with the 20 rebuilt modules, on bare metal (both hrev60072+1180), 2026-11-26, three runs each: vkwin32probe 50/50, wined3d on Vulkan 8/8, Wine's d3d12 15/15, vkd3d-proton 3.1 15/15, DXVK 3.1.1 with its commit 84383189 8/8 (the 3.1.1 release 6/8, DXVK's bug), glprobe 29/29 and d3dprobe 8/8 on OpenGL, remotemsgprobe 9/9, and, of the graphics ports, vksurfaceprobe 34/34 and vkmoveprobe 4/4 (no surface reported lost while its view moves between windows; Mesa REVISION 4 reported it about 2,400 times a run). **Built** clean on the RenkuOS build VM, 2026-11-26: all 35 patches applied from the committed patchset, the work tree's tree is `cf18acbf`, `SONAME_LIBEGL` and `SONAME_LIBVULKAN` in `config.h`, `checkpkg` OK (only `/packages/wine-11.22-3/`), the same requirements as REVISION 2. Its `lib:libvulkan>=1.4.369` and `mesa_eglvnd>=26.3.1` do not tell the loader REVISION 3 and Mesa REVISION 5 from the earlier ones. **Installed** there, over 11.22-2: three prefixes updated with `wineboot -u` in 32 to 42 s; then, three runs each, the same results as from the build tree: vkwin32probe 50/50, glprobe 29/29, d3dprobe 8/8 on OpenGL and on wined3d's Vulkan renderer, d3d12 15/15, vkd3d-proton 15/15, DXVK with its fix 8/8 (the 3.1.1 release 6/8), remotemsgprobe 9/9. Not installed on bare metal as a package yet. |
+
 ### wine-11.21
 
 Patch numbers in each row are those of its revision. REVISION 8 dropped patch 1, so from it on
@@ -523,6 +459,7 @@ the patches from 4 on are one lower again than in REVISION 8's row; REVISION 16 
 | 14 | Patch 31: exclusive streams whose period is not the sound card's buffer. Capture delivered nothing from a period of two card buffers and two frames on (the program played nothing), and a render event could leave the client less than a card buffer to write; gaps (silence played, input dropped) are now reported with `WINEDEBUG=warn+mediakit`. The patchset applies to pristine 11.21 and gives tree `d8624aaf`, the dev tree's. Verified from the work tree in the RenkuOS build VM: audioprobe 60/60 three times; `audioprobe --duplex` at 1, 1.5, 2 and 3 card buffers: input at every one. **Built** clean on that VM (hrev60072+959), 2026-11-20; `checkpkg` OK (only `/packages/wine-11.21-14/`). **Installed** the same day on the bare-metal build 91 with the USB interface at 48 kHz and 96-frame buffers: audioprobe 60/60 three times; exclusive duplex for 5 s at periods of 96, 128, 192, 256 and 384 frames: no output found dry, no period short of input, events at the period on average (at 128, gaps of one or two card buffers), one input overrun at start at 256 and 384 (28 and 92 frames). Listened to by the user in the amplifier simulator: exclusive mode now plays at every buffer size chosen, but still pops on that older laptop, and the low-latency shared stream plays better there. The driver's WARN lines from that session: almost all input dropped, in bursts of tens a second, and output short only a few times: patch 32 (REVISION 15). |
 | 15 | Patch 32: exclusive render events keep the card's time, capture makes the client's periods as the input comes, and the period after lost input carries `AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY`. On REVISION 14 an amplifier simulator's exclusive stream lost input in bursts of tens a second (its own log, `warn+mediakit`), and `audioprobe --duplex` with 3–4 ms of work and a stall every 25 periods showed the cause on the USB interface: at 256 frames 0 to 41 periods short of input a run, at 384 28 every run, each followed by dropped input. The patchset applies to pristine 11.21 and gives tree `606a6b04`, the dev tree's. Verified before packaging: audioprobe 60/60 three times from the work tree in the RenkuOS build VM; on the bare-metal build 91, in a copy of REVISION 14's package with this driver, the same stall runs five times each: no period short of input at 256 and 384, 0 or 1 at 128 and 192. **Built** clean on that VM (hrev60072+959), 2026-11-21, at the second try (the first stopped when `lld` crashed linking `gphoto2.ds`: an invalid opcode in LLVM, not this port); `checkpkg` OK (only `/packages/wine-11.21-15/`). **Installed** the same day on the bare-metal build 91: audioprobe 60/60 three times; the stall runs at 128, 192, 256 and 384 frames three times each: no period short of input in any. About once in five runs, with this driver and the one before, output and input stop together for about 50 ms (a pause of the whole machine, its cause not found); the period after it is now flagged. Listened to by the user the same day in the amplifier simulator, exclusive mode at its buffer sizes: it worked well. Its `warn+mediakit` log: gaps only when a stream opened, and a few times output and input stopping together, no longer the bursts of lost input of REVISION 14. |
 | 16 | Ken Mays' "Opensound support" (was patch 2) dropped, so every later patch is one lower, and the recipe configures `--without-oss` and no longer lists `opensound` in BUILD_REQUIRES: `wineoss.drv` is not built, and the Media Kit driver is the only audio path. The `opensound` package is not in RenkuOS's repositories, so wineoss never found a device. Patch 20 counts `winemediakit.drv` as a sound system in configure's check for one, which would otherwise warn that Windows programs are silent. The patchset applies to pristine 11.21 and gives tree `038e0166`, the dev tree's. **Built** clean on the RenkuOS build VM (hrev60072+959), 2026-11-21: no sound-system warning, no `wineoss` in the package; `checkpkg` OK (only `/packages/wine-11.21-16/`). **Installed** the same day on the bare-metal build 91: audioprobe 60/60 three times, both endpoints from `winemediakit.drv`; exclusive duplex at 256 frames with load and stalls, and low-latency shared duplex: no glitch. |
+| 17 | Patch 18: OpenGL through EGL instead of OSMesa, which Mesa removed in 25.1. GL goes through win32u's own EGL code (pixel formats, contexts, pbuffers); the driver adds the default display, Mesa's native platform for RenkuOS, and window surfaces whose native window is a `BitmapHook` (`be_opengl.cpp`), to which every swap hands Mesa's frame as a `BBitmap`; presentation (a layer, or GDI when clipped) is unchanged. configure is no longer `--without-opengl`, and fails without libEGL; the recipe declares `devel:libEGL`, `lib:libEGL` and `mesa_eglvnd` instead of OSMesa, and needs libglvnd 1.7.0 and Mesa 26.3.1 REVISION 3 built for RenkuOS, whose EGL driver got four fixes for this ([docs/VULKAN-PLAN.md](docs/VULKAN-PLAN.md) §3.4). Testing found two faults, fixed before packaging: the first frame after a resize was drawn at the old size, and every Direct3D program stopped in the `BBitmap` constructor because wined3d's first context is on a window never shown, before the driver had started its BApplication. The patchset applies to pristine 11.21 and gives tree `b3f30a5e`, the dev tree's. Verified from the work tree on the RenkuOS build VM (nightly 95, hrev60072+1180), three runs each, checked on screen: a new prefix created in 27 s with no hang (Mesa 22's EGL setup used to hang explorer); glprobe 29/29 (GL 4.6 compatibility and core); d3dprobe 8/8 (D3D9, D3D11 feature level 11_0); hostprobe 20/20. **Built** clean on that VM, 2026-11-21: `SONAME_LIBEGL` in `config.h`, `checkpkg` OK (only `/packages/wine-11.21-17/`), requires `haiku>=r1~beta6_hrev60072_1180-1`, `lib:libegl>=1.1.0`, `mesa_eglvnd>=26.3.1` and no `lib:libosmesa`. **Installed** there: glprobe 29/29 and d3dprobe 8/8 once each. **On bare metal**, 2026-11-21 (RenkuOS nightly 95 with the same Mesa and libglvnd packages), installed, three runs each: eglhookprobe 40/40, glviewprobe 9/9, glprobe 29/29, d3dprobe 8/8, audioprobe2 60/60; an existing prefix updated with `wineboot -u` in 49 s. Plug-in editors, checked on screen by hand: ML Sound Lab's Amped Roots (the window moves and resizes, dials and menus work), and Nembrini Audio's NA 808 VST3 in SAVIHost 1.44, which draws with Direct3D 11 and Direct2D on wined3d (it loads and its dials move; its audio ran through winemediakit, according to the log, but was not checked by ear). Steinberg's VST3PluginTestHost 3.11.0 does not start: it stops with its own "graphics driver" error when `DCompositionCreateDevice` fails, and Wine's `dcomp.dll` is a stub (upstream too). |
 | 11 | Patches 21–23: `winemediakit.drv`, a Media Kit audio driver (playback through `BSoundPlayer` and the system mixer, capture through `BMediaRecorder`), and mmdevapi trying it first. REQUIRES now lists SDL2, GStreamer with its good, bad, ugly and libav plugins, FFmpeg 6 and krb5 (see *Installing*), and winecfg has a Deskbar entry (Preferences, "Wine Configuration"), through a launcher script: a Deskbar launch passes the menu entry's own path as `argv[0]`, from which Wine picks the program. The patchset applies to pristine 11.21 and gives tree `546b789e`, the dev tree's. **Built** clean on the RenkuOS build VM (hrev60072+959), 2026-11-20; `checkpkg` OK. Verified there, from the work tree, with an emulated AC'97 card and no host audio: audioprobe 33/33 four times (endpoints from `winemediakit.drv`, events every period, position at the rate, padding drains, 8/16-bit and float streams at 22.05, 44.1 and 96 kHz, waveOut, DirectSound, capture); SIGINT to a playing process ends it with no fault on a Media Kit thread; with media_server stopped the driver reports Unavailable and mmdevapi falls back to wineoss. **Installed** 2026-11-20 on a bare-metal RenkuOS machine updated to the RenkuOS nightly build 94 (hrev60072+1108, stock kernel) over 11.21-10: pkgman resolved the new requires from HaikuPorts. A new prefix installs Wine Mono 11.3.0 in about a minute, with no hang; its 32-bit steps exit with "No LDT support in this Haiku kernel", so Mono's 32-bit half is missing, as expected on a stock kernel. audioprobe 33/33 three times, through a USB audio interface with the system mixer at 192 kHz (playback, conversions from 22.05, 44.1 and 96 kHz, waveOut, DirectSound, capture from the interface's input). Not yet listened to; the Deskbar entry not yet tried there. |
 | 10 | Patch 20 (`winerenku.drv` hosted mode: a window shown in a view of another program, for plug-in editors in a host's window). The patchset applies to pristine 11.21 and gives tree `6b9b5125`, the dev tree's. Verified before packaging, from the work tree on the RenkuOS build VM: hostprobe 20/20 three times, checked on screen by screencheck; killing the host leaves the Wine program running and killing the Wine program leaves the host running; glprobe 29/29 and d3dprobe 8/8; through a Winelib plug-in bridge, the editors of two VST2 plug-ins (Fullbucket Blooo and FB-3300, GDI) reach the screen inside a native host's view, after moving its window and after reopening. **Built** 2026-11-12 on that VM, clean (`haikuporter -y -c` then `-y -j8`, about 20 minutes): the work tree's `HEAD^{tree}` is `6b9b5125`; `tools/winework.sh checkpkg` finds `/packages/wine-11.21-10/` 27 times and no other revision's path; the package contains `winerenku.drv` (i386 and x86_64 PE) and `x86_64-unix/winerenku.so`, and its requires are unchanged from REVISION 9. **Installed** 2026-11-12 on a bare-metal RenkuOS machine over 11.21-9: the prefix update after it hung in Wine Mono's 32-bit step and was ended with `wineserver -k`, after which the prefix runs (`cmd /c ver`). Plug-in editors not yet checked there. |
 | 9 | Patch 11 (WoW64): any failure of the LDT call now exits with "No LDT support in this Haiku kernel", not only `B_BAD_HANDLER`, which the kernel never returns to the caller (`_user_generic_syscall()` answers `B_NAME_NOT_FOUND` when its only handler declines); before, 32-bit programs on RenkuOS spun on the `%fs` fault. X512's fault dump dropped from "11.8 patches", and with it the local "Do not block in the SIGSEGV handler" (was patch 4), so the patches from 4 on are one lower again: 19 patches. The patchset applies to pristine 11.21 and gives tree `63c6307a`, the dev tree's. **Built** 2026-11-11 on the RenkuOS build VM, clean: all 19 patches applied, configure found `libOSMesa.so.8`, `checkpkg` OK (only `/packages/wine-11.21-9/`). Verified from that tree on the VM's stock kernel: a 32-bit `cmd.exe` exits after 1 s with "No LDT support in this Haiku kernel (status 0x80000007)" (`B_NAME_NOT_FOUND`) and leaves no process behind; 64-bit `cmd` runs; glprobe 29/29 and d3dprobe 8/8, twice each. |
@@ -568,6 +505,6 @@ Wine is **LGPL v2.1**; these patches are derived work under the same licence. Th
 (1 on 11.21) is upstream work from the HaikuPorts project (X512's original port), with its
 authorship preserved in its `From:` line. Where this port trims or drops one of them,
 because it serves only something this port does not build, the patch keeps its author and its
-commit body says what was removed; the README's *Dropped* sections list it. X512's "Add Wayland
+commit body says what was removed; the *Dropped* sections of [PATCHES.md](PATCHES.md) list it. X512's "Add Wayland
 input header" was used through 11.21 REVISION 7, and Ken Mays' "Opensound support" through
 REVISION 15. The recipe is derived from the haikuports `app-emulation/wine` recipe.

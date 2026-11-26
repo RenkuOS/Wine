@@ -1,7 +1,7 @@
-From 3214897ec115b208fb016acde50943bc102295aa Mon Sep 17 00:00:00 2001
+From 85414a2f498d60e65a1bd1dfdfda3a6bd2a27a1c Mon Sep 17 00:00:00 2001
 From: X512 <danger_mail@list.ru>
 Date: Sun, 3 May 2026 11:49:20 +0200
-Subject: [PATCH 01/31] 11.8 patches
+Subject: [PATCH 01/35] 11.8 patches
 
 [rations: rebased onto wine-11.19. system.c: kept upstream's new <assert.h> include alongside the Haiku OS.h block. signal_x86_64.c: dropped the comment-only //#ifndef/#endif pair around usr1_handler, which upstream rewrote (new !data->teb branch); no functional change. thread.c: also renamed spawn_thread around the OS.h include, since 11.19 adds a static spawn_thread() that clashes with Haiku's.]
 
@@ -54,10 +54,10 @@ the handler is upstream's; the local patch that removed the wait is dropped with
  19 files changed, 232 insertions(+), 2 deletions(-)
 
 diff --git a/dlls/crypt32/unixlib.c b/dlls/crypt32/unixlib.c
-index e5de77a2..4fd62f52 100644
+index fb3d22ee..bfd0718a 100644
 --- a/dlls/crypt32/unixlib.c
 +++ b/dlls/crypt32/unixlib.c
-@@ -948,6 +948,9 @@ static void import_certs_from_path(LPCSTR path, BOOL allow_dir)
+@@ -945,6 +945,9 @@ static void import_certs_from_path(LPCSTR path, BOOL allow_dir)
  }
  
  static const char * const CRYPT_knownLocations[] = {
@@ -67,7 +67,7 @@ index e5de77a2..4fd62f52 100644
   "/etc/ssl/certs/ca-certificates.crt",
   "/etc/ssl/certs",
   "/etc/pki/tls/certs/ca-bundle.crt",
-@@ -955,6 +958,7 @@ static const char * const CRYPT_knownLocations[] = {
+@@ -952,6 +955,7 @@ static const char * const CRYPT_knownLocations[] = {
   "/usr/local/share/certs/",
   "/etc/sfw/openssl/certs",
   "/etc/security/cacerts",  /* Android */
@@ -137,10 +137,10 @@ index 5dde1724..56e476cd 100644
      close( fd );
  
 diff --git a/dlls/ntdll/unix/file.c b/dlls/ntdll/unix/file.c
-index f63b6bdf..5bd392ae 100644
+index d99a9a10..2b32bf65 100644
 --- a/dlls/ntdll/unix/file.c
 +++ b/dlls/ntdll/unix/file.c
-@@ -165,6 +165,11 @@ typedef struct
+@@ -166,6 +166,11 @@ typedef struct
  
  #endif  /* linux */
  
@@ -152,7 +152,7 @@ index f63b6bdf..5bd392ae 100644
  #define IS_SEPARATOR(ch)   ((ch) == '\\' || (ch) == '/')
  
  #define INVALID_NT_CHARS   '*','?','<','>','|','"'
-@@ -7180,6 +7185,7 @@ NTSTATUS WINAPI NtQueryVolumeInformationFile( HANDLE handle, IO_STATUS_BLOCK *io
+@@ -7336,6 +7341,7 @@ NTSTATUS WINAPI NtQueryVolumeInformationFile( HANDLE handle, IO_STATUS_BLOCK *io
          }
  
          if (!get_mountmgr_fs_info( handle, fd, &drive, sizeof(drive) )) fs_type = drive.fs_type;
@@ -160,7 +160,7 @@ index f63b6bdf..5bd392ae 100644
          else
          {
              struct statfs stfs;
-@@ -7211,6 +7217,7 @@ NTSTATUS WINAPI NtQueryVolumeInformationFile( HANDLE handle, IO_STATUS_BLOCK *io
+@@ -7367,6 +7373,7 @@ NTSTATUS WINAPI NtQueryVolumeInformationFile( HANDLE handle, IO_STATUS_BLOCK *io
  #endif
              }
          }
@@ -205,7 +205,7 @@ index ced0a36c..cb3d6c94 100644
      }
  
 diff --git a/dlls/ntdll/unix/server.c b/dlls/ntdll/unix/server.c
-index fa9138d2..d626ad11 100644
+index c80226f0..6cc9fbde 100644
 --- a/dlls/ntdll/unix/server.c
 +++ b/dlls/ntdll/unix/server.c
 @@ -70,6 +70,9 @@
@@ -396,7 +396,7 @@ index 9674d0f1..a4c42deb 100644
                  *(int *)out_buffer = !value;
              }
 diff --git a/dlls/ntdll/unix/system.c b/dlls/ntdll/unix/system.c
-index aaae9a2f..7ecb8b4c 100644
+index 83084b89..0e2e8ce3 100644
 --- a/dlls/ntdll/unix/system.c
 +++ b/dlls/ntdll/unix/system.c
 @@ -25,6 +25,12 @@
@@ -412,7 +412,7 @@ index aaae9a2f..7ecb8b4c 100644
  #include <fcntl.h>
  #include <string.h>
  #include <stdarg.h>
-@@ -2711,6 +2717,16 @@ static void get_performance_info( SYSTEM_PERFORMANCE_INFORMATION *info )
+@@ -2731,6 +2737,16 @@ static void get_performance_info( SYSTEM_PERFORMANCE_INFORMATION *info )
      }
  #endif
  
@@ -430,7 +430,7 @@ index aaae9a2f..7ecb8b4c 100644
      if (!totalswap) totalswap = page_size;
  
 diff --git a/dlls/ntdll/unix/thread.c b/dlls/ntdll/unix/thread.c
-index 070effd9..85d888d0 100644
+index 11171ccf..8a308515 100644
 --- a/dlls/ntdll/unix/thread.c
 +++ b/dlls/ntdll/unix/thread.c
 @@ -24,6 +24,16 @@
@@ -450,7 +450,7 @@ index 070effd9..85d888d0 100644
  #include <assert.h>
  #include <errno.h>
  #include <fcntl.h>
-@@ -2047,6 +2057,13 @@ BOOL get_thread_times(int unix_pid, int unix_tid, LARGE_INTEGER *kernel_time, LA
+@@ -2071,6 +2081,13 @@ BOOL get_thread_times(int unix_pid, int unix_tid, LARGE_INTEGER *kernel_time, LA
      }
      procstat_close(pstat);
      return ret;
@@ -465,7 +465,7 @@ index 070effd9..85d888d0 100644
      static int once;
      if (!once++) FIXME("not implemented on this platform\n");
 diff --git a/dlls/ntdll/unix/virtual.c b/dlls/ntdll/unix/virtual.c
-index b61da599..1899ca3d 100644
+index 84f2a39e..937d3f13 100644
 --- a/dlls/ntdll/unix/virtual.c
 +++ b/dlls/ntdll/unix/virtual.c
 @@ -24,6 +24,17 @@
@@ -486,7 +486,7 @@ index b61da599..1899ca3d 100644
  #include <assert.h>
  #include <errno.h>
  #include <fcntl.h>
-@@ -721,6 +732,45 @@ static void release_builtin_module( void *module )
+@@ -730,6 +741,45 @@ static void release_builtin_module( void *module )
      free( builtin );
  }
  
@@ -532,7 +532,7 @@ index b61da599..1899ca3d 100644
  
  /***********************************************************************
   *           get_builtin_so_handle
-@@ -4080,6 +4130,7 @@ NTSTATUS virtual_alloc_thread_stack( INITIAL_TEB *stack, ULONG_PTR limit_low, UL
+@@ -4230,6 +4280,7 @@ NTSTATUS virtual_alloc_thread_stack( INITIAL_TEB *stack, ULONG_PTR limit_low, UL
  
      if (!reserve_size) reserve_size = main_image_info.MaximumStackSize;
      if (!commit_size) commit_size = main_image_info.CommittedStackSize;
@@ -619,7 +619,7 @@ index be2a3494..52343a7c 100644
      HANDLE              hFile = INVALID_HANDLE_VALUE;
      enum dbg_start      ds;
 diff --git a/server/change.c b/server/change.c
-index 37fa9460..34f3522a 100644
+index a81a39db..aca57ed1 100644
 --- a/server/change.c
 +++ b/server/change.c
 @@ -36,6 +36,9 @@
@@ -633,7 +633,7 @@ index 37fa9460..34f3522a 100644
  #include "ntstatus.h"
  #include "windef.h"
 diff --git a/server/fd.c b/server/fd.c
-index 7cb48a2d..fa51e21f 100644
+index 7384cf0b..5edd2e59 100644
 --- a/server/fd.c
 +++ b/server/fd.c
 @@ -86,6 +86,10 @@
@@ -679,7 +679,7 @@ index 0b38e238..1b0f56ec 100644
  
  void init_signals(void)
 diff --git a/server/sock.c b/server/sock.c
-index caa32a32..837ae2f2 100644
+index 93505d57..1c0ea9e6 100644
 --- a/server/sock.c
 +++ b/server/sock.c
 @@ -95,6 +95,10 @@
@@ -693,7 +693,7 @@ index caa32a32..837ae2f2 100644
  #include "ntstatus.h"
  #include "windef.h"
  #include "winternl.h"
-@@ -1859,7 +1863,9 @@ static int get_unix_protocol( int family, int protocol )
+@@ -1860,7 +1864,9 @@ static int get_unix_protocol( int family, int protocol )
          case WS_IPPROTO_ICMPV6: return IPPROTO_ICMPV6;
          case WS_IPPROTO_IGMP: return IPPROTO_IGMP;
          case WS_IPPROTO_IP: return IPPROTO_IP;
@@ -703,7 +703,7 @@ index caa32a32..837ae2f2 100644
          case WS_IPPROTO_IPV6: return IPPROTO_IPV6;
          case WS_IPPROTO_RAW: return IPPROTO_RAW;
          case WS_IPPROTO_TCP: return IPPROTO_TCP;
-@@ -2389,7 +2395,9 @@ static unsigned int sock_get_error( int err )
+@@ -2390,7 +2396,9 @@ static unsigned int sock_get_error( int err )
          case EPROTOTYPE:        return WSAEPROTOTYPE;
          case ENOPROTOOPT:       return WSAENOPROTOOPT;
          case EPROTONOSUPPORT:   return WSAEPROTONOSUPPORT;
@@ -713,7 +713,7 @@ index caa32a32..837ae2f2 100644
          case EOPNOTSUPP:        return WSAEOPNOTSUPP;
          case EPFNOSUPPORT:      return WSAEPFNOSUPPORT;
          case EAFNOSUPPORT:      return WSAEAFNOSUPPORT;
-@@ -2405,7 +2413,9 @@ static unsigned int sock_get_error( int err )
+@@ -2406,7 +2414,9 @@ static unsigned int sock_get_error( int err )
          case EISCONN:           return WSAEISCONN;
          case ENOTCONN:          return WSAENOTCONN;
          case ESHUTDOWN:         return WSAESHUTDOWN;
@@ -723,7 +723,7 @@ index caa32a32..837ae2f2 100644
          case ETIMEDOUT:         return WSAETIMEDOUT;
          case ECONNREFUSED:      return WSAECONNREFUSED;
          case ELOOP:             return WSAELOOP;
-@@ -2456,7 +2466,9 @@ static int sock_get_ntstatus( int err )
+@@ -2457,7 +2467,9 @@ static int sock_get_ntstatus( int err )
          case EDESTADDRREQ:      return STATUS_INVALID_PARAMETER;
          case EMSGSIZE:          return STATUS_BUFFER_OVERFLOW;
          case EPROTONOSUPPORT:
@@ -733,7 +733,7 @@ index caa32a32..837ae2f2 100644
          case EPFNOSUPPORT:
          case EAFNOSUPPORT:
          case EPROTOTYPE:        return STATUS_NOT_SUPPORTED;
-@@ -4229,6 +4241,7 @@ static MIB_TCP_STATE get_tcp_socket_state( int fd )
+@@ -4230,6 +4242,7 @@ static MIB_TCP_STATE get_tcp_socket_state( int fd )
      #define tcp_info tcp_connection_info
  #endif
  
@@ -741,7 +741,7 @@ index caa32a32..837ae2f2 100644
      struct tcp_info info;
      socklen_t info_len = sizeof(info);
      if (getsockopt( fd, IPPROTO_TCP, TCP_INFO, &info, &info_len ) == 0)
-@@ -4236,6 +4249,7 @@ static MIB_TCP_STATE get_tcp_socket_state( int fd )
+@@ -4237,6 +4250,7 @@ static MIB_TCP_STATE get_tcp_socket_state( int fd )
  
      if (debug_level)
          fprintf( stderr, "getsockopt TCP_INFO failed: %s\n", strerror( errno ) );
@@ -767,10 +767,10 @@ index f800c0f7..ad509c18 100644
 2.47.3
 
 
-From 5f90acee967f5db3d0d9c000d74a6c92d9cc600d Mon Sep 17 00:00:00 2001
+From aa9a21b7b928f65e3b32fd927c799c1be4580407 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 19 Jul 2026 22:04:22 +1000
-Subject: [PATCH 02/31] Run static initializers in Winelib modules on Haiku
+Subject: [PATCH 02/35] Run static initializers in Winelib modules on Haiku
 
 Haikus libroot has neither dladdr1() nor dlinfo(), so __wine_init_so_dll()
 compiled to an empty function and no static constructor in any Winelib module
@@ -884,10 +884,10 @@ index 88d00d1f..f4ab87b1 100644
 2.47.3
 
 
-From e0ff7fadd48e62ed56cdfdcbc55e61ae15319170 Mon Sep 17 00:00:00 2001
+From b0681bafe6c68cb3c541710cb4d56889b67be9d1 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 20 Jul 2026 17:47:27 +1000
-Subject: [PATCH 03/31] loader: find the loader path via find_path() on Haiku
+Subject: [PATCH 03/35] loader: find the loader path via find_path() on Haiku
 
 Haiku has no /proc, so get_self_exe() returned NULL and the loader fell
 back to resolving argv[0]. That works for any invocation carrying a
@@ -933,10 +933,10 @@ index 71ba308c..e959a762 100644
 2.47.3
 
 
-From 0a780978869ffda748f005dc51be5c69a6ad2f45 Mon Sep 17 00:00:00 2001
+From ee8ae61d5a921adb465bef306a5b46468f123e91 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 27 Jul 2026 01:36:07 +1000
-Subject: [PATCH 04/31] dxgi: Wait for a refresh interval in
+Subject: [PATCH 04/35] dxgi: Wait for a refresh interval in
  IDXGIOutput::WaitForVBlank().
 
 WaitForVBlank() printed a FIXME and returned E_NOTIMPL immediately,
@@ -1016,10 +1016,10 @@ index e828ed0d..9690dee6 100644
 2.47.3
 
 
-From 3aa35a76a63d8a2dc5c6107aaf41a20d5b273524 Mon Sep 17 00:00:00 2001
+From 9788232e1b418410a0b7627e1c1611c15eabb43c Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:24 +1000
-Subject: [PATCH 05/31] sechost: Report no failure actions in
+Subject: [PATCH 05/35] sechost: Report no failure actions in
  QueryServiceConfig2W.
 
 services.exe doesn't keep a service's failure actions: ChangeServiceConfig2W accepts them with a
@@ -1081,10 +1081,10 @@ index f05fd2d7..20a7fb17 100644
 2.47.3
 
 
-From a23d42610277335dcdf1d9cffbea748830afc5fa Mon Sep 17 00:00:00 2001
+From d242ae8573ba185861e1156afb92da3f8d1bdc90 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:45 +1000
-Subject: [PATCH 06/31] msiexec, rundll32: Declare Windows 10 compatibility in
+Subject: [PATCH 06/35] msiexec, rundll32: Declare Windows 10 compatibility in
  their manifests.
 
 Windows 8.1 and later report Windows 8 (6.2) to a program whose manifest doesn't list the newer
@@ -1192,10 +1192,10 @@ index 00000000..07b215a1
 2.47.3
 
 
-From b4cf5ec87a1b18b8aba91968381f9dcd3fdf9424 Mon Sep 17 00:00:00 2001
+From f52d10d32ac5a0ead4e8d0c607f8b6885ceba1a2 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 10:50:10 +1000
-Subject: [PATCH 07/31] server: Detach asyncs from a queue before terminating
+Subject: [PATCH 07/35] server: Detach asyncs from a queue before terminating
  them in free_async_queue().
 
 free_async_queue() terminated each async while it was still linked into
@@ -1259,10 +1259,10 @@ index ae51b2f7..691b7984 100644
 2.47.3
 
 
-From 61bf4b72fed1b0801f4d64ee64e183d8b69d5629 Mon Sep 17 00:00:00 2001
+From fd598bbba47f7faabdf708d897f8956a2a8d1c96 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:03:38 +1000
-Subject: [PATCH 08/31] ntdll, server: Deliver signals to specific threads on
+Subject: [PATCH 08/35] ntdll, server: Deliver signals to specific threads on
  Haiku.
 
 get_unix_tid() had no Haiku branch and returned -1, so the server could
@@ -1280,7 +1280,7 @@ errno.
  2 files changed, 20 insertions(+)
 
 diff --git a/dlls/ntdll/unix/server.c b/dlls/ntdll/unix/server.c
-index d626ad11..cc7a52aa 100644
+index 6cc9fbde..f5a01d07 100644
 --- a/dlls/ntdll/unix/server.c
 +++ b/dlls/ntdll/unix/server.c
 @@ -71,6 +71,7 @@
@@ -1339,10 +1339,10 @@ index 2e6d93b7..bda79d71 100644
 2.47.3
 
 
-From 136d0ecf844c93726a6f0bffe485934231ba2ef9 Mon Sep 17 00:00:00 2001
+From c76cd75502395286cacb66cb903df91c09718930 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:12:19 +1000
-Subject: [PATCH 09/31] winegcc: Do not link with -ldl on Haiku.
+Subject: [PATCH 09/35] winegcc: Do not link with -ldl on Haiku.
 
 Haiku provides dlopen() and friends in libroot and ships no libdl, so
 every Winelib link failed unless an empty libdl.a was put in place by
@@ -1370,10 +1370,10 @@ index ad509c18..eb83446b 100644
 2.47.3
 
 
-From ba574d59b59df794dc7b7848b2461fe5ebb91afb Mon Sep 17 00:00:00 2001
+From dc1e08cbb70b1a4e6510715307047a9ee259db2a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
-Subject: [PATCH 10/31] ntdll: Support WoW64 (32-bit code) on Haiku.
+Subject: [PATCH 10/35] ntdll: Support WoW64 (32-bit code) on Haiku.
 
 32-bit Windows code needs a 32-bit code selector and a per-thread %fs
 segment whose base is the 32-bit TEB. Stock Haiku has neither an LDT nor
@@ -1688,7 +1688,7 @@ index 34dddd5f..ce7401da 100644
  # endif
                     "1:\n\t"
 diff --git a/dlls/ntdll/unix/system.c b/dlls/ntdll/unix/system.c
-index 7ecb8b4c..6fc66d4a 100644
+index 0e2e8ce3..229ebdd3 100644
 --- a/dlls/ntdll/unix/system.c
 +++ b/dlls/ntdll/unix/system.c
 @@ -590,6 +590,8 @@ void init_shared_data_cpuinfo( KUSER_SHARED_DATA *data )
@@ -1704,10 +1704,10 @@ index 7ecb8b4c..6fc66d4a 100644
 2.47.3
 
 
-From c6faf72c9bdf0b272fd5ee21e0a11d387520247b Mon Sep 17 00:00:00 2001
+From f2de1507e6711980f6dc11f5564a3a0c68173cce Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
-Subject: [PATCH 11/31] ntdll, server: Use the xattr functions from libgnu on
+Subject: [PATCH 11/35] ntdll, server: Use the xattr functions from libgnu on
  Haiku.
 
 The Haiku port disabled HAVE_SYS_XATTR_H in ntdll and the server. Wine
@@ -1731,7 +1731,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  5 files changed, 4 insertions(+), 8 deletions(-)
 
 diff --git a/configure.ac b/configure.ac
-index 91225fd0..a13b0c94 100644
+index afcdd85a..4f6325a6 100644
 --- a/configure.ac
 +++ b/configure.ac
 @@ -948,6 +948,8 @@ then
@@ -1757,10 +1757,10 @@ index 4c43b771..471a7f3e 100644
  EXTRADLLFLAGS = -nodefaultlibs
  i386_EXTRADLLFLAGS = -Wl,--image-base,0x7bc00000
 diff --git a/dlls/ntdll/unix/file.c b/dlls/ntdll/unix/file.c
-index 5bd392ae..66933910 100644
+index 2b32bf65..fd19f815 100644
 --- a/dlls/ntdll/unix/file.c
 +++ b/dlls/ntdll/unix/file.c
-@@ -165,11 +165,6 @@ typedef struct
+@@ -166,11 +166,6 @@ typedef struct
  
  #endif  /* linux */
  
@@ -1785,7 +1785,7 @@ index 0dd53951..e6cd264a 100644
  
  unicode_EXTRADEFS = -DBINDIR="\"${bindir}\"" -DDATADIR="\"${datadir}\""
 diff --git a/server/fd.c b/server/fd.c
-index fa51e21f..4e275a5c 100644
+index 5edd2e59..aa52b9fb 100644
 --- a/server/fd.c
 +++ b/server/fd.c
 @@ -88,7 +88,6 @@
@@ -1800,10 +1800,10 @@ index fa51e21f..4e275a5c 100644
 2.47.3
 
 
-From f5e55b4b6d2b3698949569ef97e4bd19a8abaf96 Mon Sep 17 00:00:00 2001
+From 7c00cac47761ffa9b850c5d48c9c2badcb6f936d Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 16 Oct 2026 14:27:35 +1000
-Subject: [PATCH 12/31] ntdll, server: Support hardware breakpoints on Haiku.
+Subject: [PATCH 12/35] ntdll, server: Support hardware breakpoints on Haiku.
 
 Copy protection such as PACE (iLok) sets Dr0-Dr3 and Dr7 on its own
 threads with SetThreadContext and expects EXCEPTION_SINGLE_STEP when a
@@ -2059,7 +2059,7 @@ index ce7401da..aea370ff 100644
      ctx = (CONTEXT *)((ULONG_PTR)context.Rsp & ~15) - 1;
      *ctx = context;
 diff --git a/server/thread.c b/server/thread.c
-index bb9728f6..4522128d 100644
+index 986cf5d2..68820271 100644
 --- a/server/thread.c
 +++ b/server/thread.c
 @@ -123,7 +123,13 @@ struct context
@@ -2080,10 +2080,10 @@ index bb9728f6..4522128d 100644
 2.47.3
 
 
-From f63f42d8e689a5168f742bb308dc921c53ba268c Mon Sep 17 00:00:00 2001
+From c9334f312d1a3e240cefc43086b5690bc5e19419 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
-Subject: [PATCH 13/31] winerenku.drv: Add a native RenkuOS (Be API) graphics
+Subject: [PATCH 13/35] winerenku.drv: Add a native RenkuOS (Be API) graphics
  driver.
 
 Every Wine port for Haiku-family systems draws through winewayland.drv,
@@ -2170,7 +2170,7 @@ does not return, so that thread freezes silently.
  create mode 100644 dlls/winerenku.drv/window.c
 
 diff --git a/configure.ac b/configure.ac
-index a13b0c94..83439778 100644
+index 4f6325a6..417834c8 100644
 --- a/configure.ac
 +++ b/configure.ac
 @@ -54,6 +54,7 @@ AC_ARG_WITH(pcap,      AS_HELP_STRING([--without-pcap],[do not use the Packet Ca
@@ -2206,7 +2206,7 @@ index a13b0c94..83439778 100644
  dnl **** Check for OpenCL ****
  if test "x$with_opencl" != "xno"
  then
-@@ -3339,6 +3358,7 @@ WINE_CONFIG_MAKEFILE(dlls/wineoss.drv)
+@@ -3341,6 +3360,7 @@ WINE_CONFIG_MAKEFILE(dlls/wineoss.drv)
  WINE_CONFIG_MAKEFILE(dlls/wineps.drv)
  WINE_CONFIG_MAKEFILE(dlls/wineps16.drv16)
  WINE_CONFIG_MAKEFILE(dlls/winepulse.drv)
@@ -3765,10 +3765,10 @@ index 00000000..8e499aee
 2.47.3
 
 
-From d28bb83df7be9a1cfc7f7cf16697249d1bffc677 Mon Sep 17 00:00:00 2001
+From 3625c72aa7428ef97d8febc9904977009732512e Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
-Subject: [PATCH 14/31] explorer: Try the RenkuOS driver first.
+Subject: [PATCH 14/35] explorer: Try the RenkuOS driver first.
 
 explorer picks the graphics driver from default_driver when the prefix
 sets none. Put "renku" (winerenku.drv) at its head.
@@ -3804,10 +3804,10 @@ index ce70c5dd..f0956929 100644
 2.47.3
 
 
-From 7d1b850355e7cf772b3186a7d1d43d30c4a1cfd9 Mon Sep 17 00:00:00 2001
+From 9b26bf7c1454d0f1926f0d9689ca295ef5ff5ff7 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 11:21:19 +1000
-Subject: [PATCH 15/31] winerenku.drv: Keyboard and mouse input, activation,
+Subject: [PATCH 15/35] winerenku.drv: Keyboard and mouse input, activation,
  and the decorator.
 
 The first stage drew windows but took no input, and its windows could
@@ -5311,10 +5311,10 @@ index 8e499aee..e7305319 100644
 2.47.3
 
 
-From b0c4f3db8cd6e2bf26975cd55ed8ba2d408e50d0 Mon Sep 17 00:00:00 2001
+From d15af40b6e2069095559ae9ee1cfdeda7efdfe5a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 12:48:32 +1000
-Subject: [PATCH 16/31] winerenku.drv: Keyboard layout from the RenkuOS keymap.
+Subject: [PATCH 16/35] winerenku.drv: Keyboard layout from the RenkuOS keymap.
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -6038,10 +6038,10 @@ index 665f3048..3176d6b1 100644
 2.47.3
 
 
-From 3616ef07dfa97f25cf192b6b990f3e5d5ae4ff83 Mon Sep 17 00:00:00 2001
+From 2b4fec2645c91dc2183077a73cd4d47b170e06c4 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 18:48:25 +1000
-Subject: [PATCH 17/31] winerenku.drv: Text clipboard, both ways, with
+Subject: [PATCH 17/35] winerenku.drv: Text clipboard, both ways, with
  RenkuOS's.
 
 Wine's clipboard and RenkuOS's system clipboard were separate: text
@@ -6529,35 +6529,56 @@ index 3176d6b1..fc428255 100644
 2.47.3
 
 
-From 2f3e5433c2d94d014aa6ce8b7ca095c234918a6d Mon Sep 17 00:00:00 2001
+From 6f9d306358c0bc79dfecdb4a5d4a158111f5f66c Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 19:52:17 +1000
-Subject: [PATCH 18/31] winerenku.drv: OpenGL through OSMesa.
+Subject: [PATCH 18/35] winerenku.drv: OpenGL through EGL.
 
-Mesa on RenkuOS has no DRI swrast module and no EGL platform Wine can
-use (eglInitialize fails), so the driver had no OpenGL, and wined3d,
-and with it every Direct3D program, could not create a device: plug-in
-editors that draw with GL or D3D stayed blank. OSMesa does work: it
-gives a windowless desktop GL 4.5 compatibility (or core) context on
-llvmpipe, rendering into plain memory.
+The driver had no OpenGL, and wined3d, and with it every Direct3D
+program, could not create a device: plug-in editors that draw with GL
+or D3D stayed blank. Mesa 26.3.1, built for RenkuOS, has an EGL driver
+that gives desktop GL 4.6 (compatibility or core) on llvmpipe. Until
+REVISION 16 this patch used OSMesa from Mesa 22.0.5 instead, whose EGL
+could not be initialized; Mesa removed OSMesa in 25.1.
 
-The GL half of opengl.c is the OSMesa backend that patch 8 of the
-11.19 set put in winewayland.drv, moved here. It plugs into win32u
-through struct opengl_driver_funcs only (WINE_OPENGL_DRIVER_VERSION 41,
-as in 11.19), and sets no p_init_egl_platform, so win32u runs no EGL
-setup; the port still configures --without-opengl, so win32u does not
-load libEGL either. What carried over: WGL_TYPE_RGBA_ARB as the pixel
-type (PFD_TYPE_RGBA is 0, which opengl32 reads as "no ARB attributes"
-and then calls an entry point that is never set), contexts from
-OSMesaCreateContextAttribs with 3.2 for an unversioned core request,
-a 1x1 null surface for win32u's internal contexts, back buffers mapped
-onto OSMesa's single front buffer, a resize that rebinds a current
-context before the old buffer is freed, broken_sharing.
+The GL half of opengl.c plugs into win32u's own EGL code, as
+winewayland.drv does: pixel formats from the EGL configs, contexts and
+pbuffers are win32u's (egldrv_* in dlls/win32u/opengl.c), and the
+driver adds the display and the window surfaces.
+- The display is the default one (p_init_egl_platform sets no type, so
+  win32u calls eglGetDisplay(EGL_DEFAULT_DISPLAY)), Mesa's native
+  platform for RenkuOS, the only one on which it makes window surfaces;
+  win32u's default, the surfaceless platform, refuses them.
+- A window surface's native window is a BitmapHook (be_opengl.cpp),
+  the interface Mesa's EGL driver for RenkuOS calls and libglvnd's
+  BGLView implements: Mesa asks it the window's size, and every swap
+  hands it the BBitmap llvmpipe rendered into. Mesa installs no header
+  for it, so its declaration (src/gallium/winsys/sw/hgl/
+  hgl_sw_winsys.h) is repeated, with the same virtual functions in the
+  same order. Mesa pads the bitmap (a 200x100 surface had a 256x128
+  bitmap), so each frame's size is the size Mesa read last. Mesa calls
+  the hook once more when it really destroys the surface, which for a
+  surface still current is after eglDestroySurface returns, so the hook
+  frees itself when both that call and the driver's release have come.
+- Mesa reads a window's size only when the surface is made current and
+  after a swap. opengl32 flushes before glViewport, glClear,
+  glReadPixels and glDrawPixels, so on GL_FLUSH_UPDATED a surface that
+  is current is made current again: the frame drawn next has the new
+  size. Without that, the first frame after a resize was drawn at the
+  old size.
+- Mesa makes a BBitmap for every frame buffer, which needs the
+  BApplication's app_server connection, so creating a hook starts it.
+  wined3d makes its first context on a window that is never shown, and
+  without this the BBitmap constructor stopped the program.
+- Every Mesa surface is double-buffered, so front-buffer drawing goes to
+  the back buffer, and opengl32 turns a front-buffer flush into a swap,
+  as on winewayland.drv. Mesa's EGL driver has no swap interval.
 
-Presentation is new. The driver creates the client surfaces
-(CreateClientSurface), and shows a GL window's frames in one of two
-ways, chosen again on every update (win32u updates a client surface
-when a window of its top-level moves, and before every present):
+Presenting is unchanged from the OSMesa version, apart from the row
+length: the driver creates the client surfaces (CreateClientSurface),
+and shows a GL window's frames in one of two ways, chosen again on
+every update (win32u updates a client surface when a window of its
+top-level moves, and before every present):
 - A layer: a BView of its own in the top-level's BWindow, a child of
   the surface view, at the window's client area. A frame is copied
   into a BBitmap and posted to the view, and app_server shows it at
@@ -6570,8 +6591,8 @@ when a window of its top-level moves, and before every present):
   above it. This is what lets a plug-in editor's GL child window draw
   straight into its native window.
 - Otherwise offscreen: win32u hands present() a DC on the window and
-  the frame is drawn into it with GDI (StretchDIBits; OSMesa's BGRA
-  with OSMESA_Y_UP 0 is a top-down 32-bpp DIB). GDI clips it and puts
+  the frame is drawn into it with GDI (StretchDIBits, a top-down
+  32-bpp DIB as wide as a row of Mesa's bitmap). GDI clips it and puts
   it in the top-level's window surface, which reaches the screen at
   its next flush: when a thread of the process waits for messages, or
   50 ms into continuous drawing (FLUSH_PERIOD, dlls/win32u/dibdrv/
@@ -6579,84 +6600,86 @@ when a window of its top-level moves, and before every present):
 A layer keeps three BBitmaps and reuses one the view no longer holds.
 If the looper is three frames behind, the newest frame goes into the
 bitmap handed over last and is handed over again, so the last frame a
-program draws is always the one left on screen. A front-buffer flush
-(GL_FLUSH_PRESENT) presents like a swap.
+program draws is always the one left on screen.
 
-configure: OSMesa is looked for independently of --with-opengl
-(GL/osmesa.h, SONAME_LIBOSMESA), and its absence is an error unless
---without-osmesa is given, so the driver cannot silently build
-without GL. The recipe needs devel:libosmesa (mesa_devel) to build and
-lib:libosmesa (mesa) to run: libOSMesa is dlopen()ed, so haikuporter
-cannot see it.
+configure: the port no longer builds --without-opengl, so configure
+finds libEGL (SONAME_LIBEGL) and win32u loads it; for the RenkuOS
+driver a missing libEGL is an error unless --without-opengl is given,
+so the driver cannot silently build without GL. The OSMesa check and
+--without-osmesa are gone. The recipe needs devel:libEGL (libglvnd) to
+build, and lib:libEGL and mesa_eglvnd (Mesa's EGL driver, libglvnd's
+vendor) to run: both are dlopen()ed, so haikuporter cannot see them.
 
-Verified from the work tree on the RenkuOS build VM (hrev60072+518,
-Mesa 22.0.5), with programs built with mingw (docs/probes/glprobe.c,
-d3dprobe.c in the port repository) whose expectations a native helper
-(screencheck.cpp) checks against the screen itself, three runs each:
-- GL 4.5 compatibility and 4.5 core contexts on llvmpipe;
-- a top-level window's test pattern on screen the right way up and the
-  right colours (a layer), about 1,200 to 1,500 clear-and-swap frames
-  per second at 328x245, and the last frame of such a burst is the one
-  left on screen;
-- a GL child window on screen at its offset in its top-level (a
-  layer), the top-level around it, clipped by the child, drawn with
-  GDI;
-- the child overlapped by a sibling window: drawn with GDI, the
-  sibling stays on top; unclipped again, a layer again;
-- a resized window renders at its new size;
-- wined3d creates a D3D9 device and a D3D11 device (feature level
-  11_0) with a swap chain, and their colours show on screen.
-glprobe 29/29, d3dprobe 8/8.
+Needs Mesa 26.3.1 with the RenkuOS EGL driver fixes (REVISION 3 of
+the graphics ports): without them win32u refuses the display (no
+EGL_KHR_create_context_no_error), every context is the compatibility
+profile, the config has no stencil, and a pbuffer crashes the program.
 
-Not verified: a real plug-in editor (needs vstbridge rebuilt on this
-Wine); anything on bare metal; the mouse over a layer (it goes through
-the same code as the surface view's, untested by hand); sharing
-objects between core and compatibility contexts (hence
-broken_sharing).
+Verified from the work tree on the RenkuOS build VM (nightly 95,
+hrev60072+1180, Mesa 26.3.1 REVISION 3, libglvnd 1.7.0), with the
+port repository's probes, whose screen checks screencheck makes
+against the screen itself, three runs each:
+- a new prefix is created (wineboot -i, 27 s, Wine Mono installed):
+  win32u's EGL setup no longer hangs explorer, as it did on Mesa 22;
+- glprobe 29/29: GL 4.6 compatibility and 4.6 core contexts on
+  llvmpipe, a top-level window's test pattern on screen the right way
+  up and the right colours (a layer), about 1,200 to 1,370
+  clear-and-swap frames per second at 328x245 (OSMesa: 1,200 to
+  1,500), the last frame of a burst left on screen, a GL child window
+  in place (a layer), the child overlapped by a sibling (GDI, the
+  sibling stays on top) and unclipped again, a resize;
+- d3dprobe 8/8: wined3d creates a D3D9 device and a D3D11 device
+  (feature level 11_0) with a swap chain, and their colours show on
+  screen;
+- hostprobe 20/20: a hosted window with a GL child (drawn with GDI).
+
+Not verified: a real plug-in editor; anything on bare metal; the mouse
+over a layer (it goes through the same code as the surface view's,
+untested by hand); multisampled formats (Mesa's EGL driver offers one
+config, with none).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- configure.ac                     |   9 +
- dlls/winerenku.drv/Makefile.in   |   1 +
- dlls/winerenku.drv/be_window.cpp | 161 ++++++-
- dlls/winerenku.drv/opengl.c      | 786 +++++++++++++++++++++++++++++++
+ configure.ac                     |   4 +
+ dlls/winerenku.drv/Makefile.in   |   2 +
+ dlls/winerenku.drv/be_opengl.cpp | 158 ++++++++++
+ dlls/winerenku.drv/be_window.cpp | 161 +++++++++-
+ dlls/winerenku.drv/opengl.c      | 504 +++++++++++++++++++++++++++++++
  dlls/winerenku.drv/renku.h       |   6 +
- dlls/winerenku.drv/renku_be.h    |  17 +
+ dlls/winerenku.drv/renku_be.h    |  35 +++
  dlls/winerenku.drv/renku_main.c  |   2 +
- dlls/winerenku.drv/window.c      |  17 +
- 8 files changed, 992 insertions(+), 7 deletions(-)
+ dlls/winerenku.drv/window.c      |  17 ++
+ 9 files changed, 882 insertions(+), 7 deletions(-)
+ create mode 100644 dlls/winerenku.drv/be_opengl.cpp
  create mode 100644 dlls/winerenku.drv/opengl.c
 
 diff --git a/configure.ac b/configure.ac
-index 83439778..44ccfe4a 100644
+index 417834c8..0a5af197 100644
 --- a/configure.ac
 +++ b/configure.ac
-@@ -49,6 +49,7 @@ AC_ARG_WITH(netapi,    AS_HELP_STRING([--without-netapi],[do not use the Samba N
- AC_ARG_WITH(opencl,    AS_HELP_STRING([--without-opencl],[do not use OpenCL]),
-             [if test "x$withval" = "xno"; then ac_cv_header_OpenCL_opencl_h=no; fi])
- AC_ARG_WITH(opengl,    AS_HELP_STRING([--without-opengl],[do not use OpenGL]))
-+AC_ARG_WITH(osmesa,    AS_HELP_STRING([--without-osmesa],[do not use OSMesa (OpenGL in the RenkuOS driver)]))
- AC_ARG_WITH(oss,       AS_HELP_STRING([--without-oss],[do not use the OSS sound support]))
- AC_ARG_WITH(pcap,      AS_HELP_STRING([--without-pcap],[do not use the Packet Capture library]))
- AC_ARG_WITH(pcsclite,  AS_HELP_STRING([--without-pcsclite],[do not use PCSC lite]))
-@@ -1504,6 +1505,14 @@ case $host_os in
+@@ -1504,6 +1504,10 @@ case $host_os in
      WINE_ERROR_WITH(renku,[test -z "$RENKU_LIBS"],
                      [Be API development files (Application.h) not found, the RenkuOS driver won't be supported.],
                      [enable_winerenku_drv])
-+    dnl OpenGL in the RenkuOS driver is OSMesa's, dlopen()ed. Independent of --with-opengl, which
-+    dnl looks for libEGL: there is no EGL platform Wine can use on RenkuOS.
-+    if test "x$with_renku" != "xno" -a "x$with_osmesa" != "xno"
-+    then
-+        AC_CHECK_HEADER([GL/osmesa.h],[WINE_CHECK_SONAME(OSMesa,OSMesaGetProcAddress)])
-+    fi
-+    WINE_ERROR_WITH(osmesa,[test "x$with_renku" != "xno" -a -z "$ac_cv_lib_soname_OSMesa"],
-+                    [OSMesa development files (GL/osmesa.h, libOSMesa) not found, the RenkuOS driver won't support OpenGL.])
++    dnl OpenGL in the RenkuOS driver goes through win32u's EGL code, which loads libEGL
++    dnl (SONAME_LIBEGL, found above). Without it the driver has no OpenGL and no Direct3D.
++    WINE_ERROR_WITH(opengl,[test "x$with_renku" != "xno" -a -z "$ac_cv_lib_soname_EGL"],
++                    [EGL ${notice_platform}development files not found, the RenkuOS driver won't support OpenGL.])
      ;;
    *)
      enable_winerenku_drv=${enable_winerenku_drv:-no}
 diff --git a/dlls/winerenku.drv/Makefile.in b/dlls/winerenku.drv/Makefile.in
-index 7991a4cf..9177554c 100644
+index 7991a4cf..212df103 100644
 --- a/dlls/winerenku.drv/Makefile.in
 +++ b/dlls/winerenku.drv/Makefile.in
-@@ -15,6 +15,7 @@ SOURCES = \
+@@ -9,12 +9,14 @@ SOURCES = \
+ 	be_clipboard.cpp \
+ 	be_event.cpp \
+ 	be_keymap.cpp \
++	be_opengl.cpp \
+ 	be_window.cpp \
+ 	clipboard.c \
+ 	display.c \
  	dllmain.c \
  	event.c \
  	keyboard.c \
@@ -6664,6 +6687,170 @@ index 7991a4cf..9177554c 100644
  	renku_main.c \
  	surface.c \
  	window.c
+diff --git a/dlls/winerenku.drv/be_opengl.cpp b/dlls/winerenku.drv/be_opengl.cpp
+new file mode 100644
+index 00000000..55b8cbbd
+--- /dev/null
++++ b/dlls/winerenku.drv/be_opengl.cpp
+@@ -0,0 +1,158 @@
++/*
++ * RenkuOS driver: the native window of an OpenGL surface
++ *
++ * Copyright 2026 rations
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#if 0
++#pragma makedep unix
++#endif
++
++#include "be_private.h"
++
++#include <Bitmap.h>
++
++/* Mesa's EGL driver for RenkuOS (src/egl/drivers/haiku/egl_haiku.cpp) takes a BitmapHook as
++ * the native window of eglCreateWindowSurface. It asks the hook how big the surface is
++ * (GetSize), and every swap hands it the BBitmap that llvmpipe has just rendered into
++ * (SetBitmap, from hgl_winsys_displaytarget_display). This is Mesa's declaration, from
++ * src/gallium/winsys/sw/hgl/hgl_sw_winsys.h, which libglvnd's BGLView implements too
++ * (src/HGL/BitmapHook.h there). Neither installs a header for it, so it is repeated here,
++ * with the same virtual functions in the same order. */
++class BitmapHook
++{
++public:
++    virtual ~BitmapHook() {};
++    virtual void GetSize(uint32_t &width, uint32_t &height) = 0;
++    virtual BBitmap *SetBitmap(BBitmap *bmp) = 0;
++};
++
++namespace {
++
++enum
++{
++    GL_WINDOW_ATTACHED  = 1,  /* Mesa's first SetBitmap(NULL), at creation, has come */
++    GL_WINDOW_MESA_DONE = 2,  /* its second, when the surface is really destroyed, has come */
++    GL_WINDOW_RELEASED  = 4,  /* the driver has let go */
++};
++
++int64 pack_size(int width, int height)
++{
++    return ((int64)(uint32)width << 32) | (uint32)height;
++}
++
++}  /* namespace */
++
++/* Mesa reads the size after every swap and when the surface is made current (update_size),
++ * and draws the frames after that at the size it read. A frame's bitmap does not say that
++ * size: llvmpipe pads it (a 200x100 surface had a 256x128 bitmap). So each frame's size is
++ * the size Mesa read last before it was handed over.
++ *
++ * Mesa calls SetBitmap(NULL) once when it creates the surface, and once when it destroys it.
++ * For a surface still current on some thread, that is only once it stops being current, after
++ * eglDestroySurface has returned (docs/probes/eglhookprobe.cpp in the port repository). So the
++ * window lives until both that call and be_gl_window_release have come, whichever is last. */
++struct be_gl_window : public BitmapHook
++{
++    be_gl_window(int width, int height)
++        : requested(pack_size(width, height)), read(requested), state(0), frame(NULL), frame_size(0)
++    {
++    }
++
++    void GetSize(uint32_t &width, uint32_t &height) override
++    {
++        int64 size = atomic_get64(&requested);
++
++        atomic_set64(&read, size);
++        width = (uint32)(size >> 32);
++        height = (uint32)size;
++    }
++
++    BBitmap *SetBitmap(BBitmap *bitmap) override
++    {
++        if (bitmap)
++        {
++            frame = bitmap;
++            frame_size = atomic_get64(&read);
++        }
++        else if (!(atomic_get(&state) & GL_WINDOW_ATTACHED))
++            atomic_or(&state, GL_WINDOW_ATTACHED);
++        else if (atomic_or(&state, GL_WINDOW_MESA_DONE) & GL_WINDOW_RELEASED)
++            delete this;
++        /* The bitmaps stay Mesa's: hgl_winsys_displaytarget_destroy deletes them. */
++        return NULL;
++    }
++
++    int64 requested;   /* the size the driver wants, width << 32 | height */
++    int64 read;        /* the size Mesa read last */
++    int32 state;       /* GL_WINDOW_* */
++    BBitmap *frame;    /* handed over by the last swap, not yet taken; only on the swapping thread */
++    int64 frame_size;
++};
++
++extern "C" struct be_gl_window *be_gl_window_create(int width, int height)
++{
++    /* Mesa makes a BBitmap for every frame buffer (hgl_winsys_displaytarget_create), and a
++     * BBitmap registers with app_server through the BApplication: without one, the BBitmap
++     * constructor stops the program ("You need to have a valid app_server connection first!").
++     * A window that was never shown, such as the one wined3d makes its first context on,
++     * has not started it. */
++    if (be_app_start()) return NULL;
++    return new be_gl_window(width, height);
++}
++
++extern "C" void *be_gl_window_native(struct be_gl_window *window)
++{
++    return static_cast<BitmapHook *>(window);
++}
++
++extern "C" void be_gl_window_set_size(struct be_gl_window *window, int width, int height)
++{
++    atomic_set64(&window->requested, pack_size(width, height));
++}
++
++extern "C" int be_gl_window_frame(struct be_gl_window *window, const void **bits, int *stride,
++                                  int *width, int *height)
++{
++    BBitmap *frame = window->frame;
++
++    if (!frame) return 0;
++    window->frame = NULL;
++    *bits = frame->Bits();
++    *stride = frame->BytesPerRow();
++    *width = (int)(window->frame_size >> 32);
++    *height = (int)(uint32)window->frame_size;
++    /* Never more than the bitmap holds, should the two ever disagree. */
++    if (*width > frame->Bounds().IntegerWidth() + 1) *width = frame->Bounds().IntegerWidth() + 1;
++    if (*height > frame->Bounds().IntegerHeight() + 1) *height = frame->Bounds().IntegerHeight() + 1;
++    return *width > 0 && *height > 0;
++}
++
++extern "C" void be_gl_window_release(struct be_gl_window *window)
++{
++    int32 state;
++
++    if (!window) return;
++    /* Never attached: eglCreateWindowSurface failed before Mesa kept it. */
++    if (!(atomic_get(&window->state) & GL_WINDOW_ATTACHED))
++    {
++        delete window;
++        return;
++    }
++    state = atomic_or(&window->state, GL_WINDOW_RELEASED);
++    if (state & GL_WINDOW_MESA_DONE) delete window;
++}
 diff --git a/dlls/winerenku.drv/be_window.cpp b/dlls/winerenku.drv/be_window.cpp
 index b26d307c..adc01a7e 100644
 --- a/dlls/winerenku.drv/be_window.cpp
@@ -6908,12 +7095,12 @@ index b26d307c..adc01a7e 100644
 +}
 diff --git a/dlls/winerenku.drv/opengl.c b/dlls/winerenku.drv/opengl.c
 new file mode 100644
-index 00000000..d7e5f28c
+index 00000000..53367b59
 --- /dev/null
 +++ b/dlls/winerenku.drv/opengl.c
-@@ -0,0 +1,786 @@
+@@ -0,0 +1,504 @@
 +/*
-+ * RenkuOS driver: OpenGL through OSMesa (software, llvmpipe)
++ * RenkuOS driver: OpenGL through EGL (Mesa, software rendering on llvmpipe)
 + *
 + * Copyright 2020 Alexandros Frantzis for Collabora Ltd. (winewayland.drv's opengl.c, whose
 + *                structure this follows)
@@ -6934,19 +7121,16 @@ index 00000000..d7e5f28c
 + * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
 + */
 +
-+/* Mesa on RenkuOS has no DRI swrast module and no EGL platform Wine can use: eglInitialize
-+ * fails (docs/probes/eglprobe.c in the port repository). It does ship OSMesa, which gives a
-+ * windowless desktop GL 4.5 compatibility context on llvmpipe (docs/probes/osprobe.c). So GL
-+ * renders into a plain memory buffer, and a swap shows that buffer in the window.
++/* win32u's EGL code does almost everything: pixel formats from the EGL configs, contexts,
++ * pbuffers (dlls/win32u/opengl.c, egldrv_*). The driver adds the display and the window
++ * surfaces. Mesa's EGL driver for RenkuOS makes window surfaces only on its native platform,
++ * the default display; the surfaceless one, win32u's default, refuses them. Its native window
++ * is a BitmapHook (be_opengl.cpp), to which every swap hands the BBitmap llvmpipe rendered
++ * into, and which tells Mesa the window's size.
 + *
 + * Presenting: a window with GL is shown through a view of its own in its top-level's BWindow
 + * when nothing clips it, otherwise drawn into its window with GDI; see renku_client_surface
-+ * below. Either way a plug-in editor's GL child window shows in place, in its native window.
-+ *
-+ * The backend plugs into win32u only through struct opengl_driver_funcs. It sets no
-+ * p_init_egl_platform, so win32u runs no EGL initialization (init_egl_platforms,
-+ * dlls/win32u/opengl.c). The port configures --without-opengl, so win32u does not load
-+ * libEGL either. */
++ * below. Either way a plug-in editor's GL child window shows in place, in its native window. */
 +
 +#if 0
 +#pragma makedep unix
@@ -6954,7 +7138,6 @@ index 00000000..d7e5f28c
 +
 +#include "config.h"
 +
-+#include <dlfcn.h>
 +#include <stdlib.h>
 +#include <string.h>
 +
@@ -6992,6 +7175,7 @@ index 00000000..d7e5f28c
 +    SIZE                  bitmap_sizes[LAYER_BITMAPS];
 +    int                   last;     /* index of the bitmap handed over last, -1 for none */
 +    const void           *bits;     /* top row first, B, G, R, A per pixel */
++    int                   stride;   /* bytes a row of bits */
 +    int                   width, height;
 +};
 +
@@ -7148,7 +7332,7 @@ index 00000000..d7e5f28c
 +        return;
 +    }
 +    dst = be_bitmap_bits(bitmap, &stride);
-+    for (y = 0; y < surface->height; y++, src += surface->width * 4, dst += stride)
++    for (y = 0; y < surface->height; y++, src += surface->stride, dst += stride)
 +        memcpy(dst, src, surface->width * 4);
 +    be_layer_set_bitmap(surface->layer, bitmap);
 +    surface->last = slot;
@@ -7172,14 +7356,16 @@ index 00000000..d7e5f28c
 +        return;
 +    }
 +
++    /* The DIB is as wide as a row of bits (the frame is in its left part) and as high as the
++     * frame, so a source rectangle at 0, 0 is the frame whichever way GDI counts rows. */
 +    memset(&info, 0, sizeof(info));
 +    info.bmiHeader.biSize        = sizeof(info.bmiHeader);
-+    info.bmiHeader.biWidth       = surface->width;
++    info.bmiHeader.biWidth       = surface->stride / 4;
 +    info.bmiHeader.biHeight      = -surface->height; /* top-down */
 +    info.bmiHeader.biPlanes      = 1;
 +    info.bmiHeader.biBitCount    = 32;
 +    info.bmiHeader.biCompression = BI_RGB;
-+    info.bmiHeader.biSizeImage   = surface->width * 4 * surface->height;
++    info.bmiHeader.biSizeImage   = surface->stride * surface->height;
 +
 +    TRACE("%s %dx%d to %dx%d\n", debugstr_client_surface(client), surface->width, surface->height,
 +          width, height);
@@ -7212,361 +7398,121 @@ index 00000000..d7e5f28c
 +    return &surface->client;
 +}
 +
-+#ifdef SONAME_LIBOSMESA
++#ifdef SONAME_LIBEGL
 +
-+/* OSMesa's constants and context type, from GL/osmesa.h (Mesa 22.0.5, as installed on RenkuOS
-+ * by mesa_devel). The header itself is not included: it includes the system GL/gl.h, which
-+ * clashes with wine/wgl.h (both define the GL types and enums). libOSMesa is dlopen()ed, so
-+ * only these few values are needed. */
-+typedef struct osmesa_context *OSMesaContext;
-+#define OSMESA_BGRA                   0x1
-+#define OSMESA_Y_UP                   0x11
-+#define OSMESA_FORMAT                 0x22
-+#define OSMESA_DEPTH_BITS             0x30
-+#define OSMESA_STENCIL_BITS           0x31
-+#define OSMESA_ACCUM_BITS             0x32
-+#define OSMESA_PROFILE                0x33
-+#define OSMESA_CORE_PROFILE           0x34
-+#define OSMESA_COMPAT_PROFILE         0x35
-+#define OSMESA_CONTEXT_MAJOR_VERSION  0x36
-+#define OSMESA_CONTEXT_MINOR_VERSION  0x37
-+
-+/* Largest pbuffer side advertised and accepted (also the cap for "largest"). */
-+#define OSMESA_MAX_PBUFFER_SIZE 4096
-+
++static const struct egl_platform *egl;
 +static const struct opengl_funcs *funcs;
-+static const struct opengl_drawable_funcs osmesa_surface_funcs;
-+static const struct opengl_drawable_funcs osmesa_pbuffer_funcs;
++static const struct opengl_drawable_funcs renku_drawable_funcs;
 +
-+static void *osmesa_handle;
-+static OSMesaContext (*p_OSMesaCreateContextAttribs)(const int *, OSMesaContext);
-+static OSMesaContext (*p_OSMesaCreateContextExt)(GLenum, GLint, GLint, GLint, OSMesaContext);
-+static void (*p_OSMesaDestroyContext)(OSMesaContext);
-+static GLboolean (*p_OSMesaMakeCurrent)(OSMesaContext, void *, GLenum, GLsizei, GLsizei);
-+static OSMesaContext (*p_OSMesaGetCurrentContext)(void);
-+static GLboolean (*p_OSMesaGetColorBuffer)(OSMesaContext, GLint *, GLint *, GLint *, void **);
-+static void (*p_OSMesaPixelStore)(GLint, GLint);
-+static void *(*p_OSMesaGetProcAddress)(const char *);
-+
-+struct osmesa_drawable
++struct renku_gl_drawable
 +{
 +    struct opengl_drawable base;
-+    int    width, height;
-+    void  *buffer;                  /* width * height * 4, the OSMesa render target */
++    struct be_gl_window   *window;  /* the EGL surface's native window */
 +};
 +
-+static struct osmesa_drawable *impl_from_opengl_drawable(struct opengl_drawable *base)
++static struct renku_gl_drawable *impl_from_opengl_drawable(struct opengl_drawable *base)
 +{
-+    return CONTAINING_RECORD(base, struct osmesa_drawable, base);
++    return CONTAINING_RECORD(base, struct renku_gl_drawable, base);
 +}
 +
 +/**********************************************************************
 + *          drawables
 + */
-+
-+/* If the context current on this thread renders into old_buffer, point it at gl's new
-+ * buffer, so llvmpipe never keeps writing into freed memory (a resize while current). */
-+static BOOL osmesa_rebind_if_current(void *old_buffer, struct osmesa_drawable *gl)
++static SIZE drawable_size(struct opengl_drawable *base)
 +{
-+    OSMesaContext ctx = p_OSMesaGetCurrentContext();
-+    GLint width, height, format;
-+    void *bound = NULL;
++    SIZE size = base->client && base->client->raw ? base->monitor_size : base->virtual_size;
 +
-+    if (!ctx || !p_OSMesaGetColorBuffer(ctx, &width, &height, &format, &bound)) return TRUE;
-+    if (bound != old_buffer) return TRUE;
-+
-+    if (!p_OSMesaMakeCurrent(ctx, gl->buffer, GL_UNSIGNED_BYTE, gl->width, gl->height))
-+    {
-+        ERR("OSMesaMakeCurrent failed after a resize\n");
-+        return FALSE;
-+    }
-+    p_OSMesaPixelStore(OSMESA_Y_UP, 0);
-+    return TRUE;
++    size.cx = max(size.cx, 1);
++    size.cy = max(size.cy, 1);
++    return size;
 +}
 +
-+static BOOL osmesa_drawable_resize(struct osmesa_drawable *gl, SIZE size)
++static void renku_drawable_destroy(struct opengl_drawable *base)
 +{
-+    int width = max(size.cx, 1), height = max(size.cy, 1);
-+    void *old_buffer = gl->buffer, *buffer;
-+
-+    if (gl->buffer && width == gl->width && height == gl->height) return TRUE;
-+
-+    /* A new buffer, not a realloc() in place: a bound context still points at the old one
-+     * until it is rebound below. */
-+    if (!(buffer = calloc(1, (size_t)width * height * 4))) return FALSE;
-+    gl->buffer = buffer;
-+    gl->width = width;
-+    gl->height = height;
-+
-+    if (old_buffer)
-+    {
-+        osmesa_rebind_if_current(old_buffer, gl);
-+        free(old_buffer);
-+    }
-+    return TRUE;
-+}
-+
-+static SIZE osmesa_drawable_size(struct osmesa_drawable *gl)
-+{
-+    if (gl->base.client && gl->base.client->raw) return gl->base.monitor_size;
-+    return gl->base.virtual_size;
-+}
-+
-+/* An OSMesa framebuffer has a single colour buffer, front left (osmesa_init_st_visual in
-+ * Mesa), so a double-buffered format renders into it and a swap presents it. */
-+static void osmesa_drawable_map_buffers(struct osmesa_drawable *gl)
-+{
-+    opengl_drawable_map_buffer(&gl->base, GL_BACK_LEFT, GL_FRONT_LEFT);
-+    opengl_drawable_map_buffer(&gl->base, GL_BACK, GL_FRONT);
-+    opengl_drawable_map_buffer(&gl->base, GL_FRONT_AND_BACK, GL_FRONT);
-+}
-+
-+static void osmesa_drawable_destroy(struct opengl_drawable *base)
-+{
-+    struct osmesa_drawable *gl = impl_from_opengl_drawable(base);
++    struct renku_gl_drawable *gl = impl_from_opengl_drawable(base);
 +
 +    TRACE("drawable %s\n", debugstr_opengl_drawable(base));
-+    free(gl->buffer);
++    /* win32u destroys the EGL surface after this. The window outlives it as long as Mesa needs
++     * it (be_gl_window_release). */
++    be_gl_window_release(gl->window);
 +}
 +
-+static void osmesa_present(struct osmesa_drawable *gl)
++static void renku_drawable_flush(struct opengl_drawable *base, UINT flags)
 +{
-+    struct renku_client_surface *surface = impl_from_client_surface(gl->base.client);
-+
-+    surface->bits = gl->buffer;
-+    surface->width = gl->width;
-+    surface->height = gl->height;
-+    client_surface_present(&surface->client);
-+    surface->bits = NULL;
-+}
-+
-+static void osmesa_surface_flush(struct opengl_drawable *base, UINT flags)
-+{
-+    struct osmesa_drawable *gl = impl_from_opengl_drawable(base);
++    struct renku_gl_drawable *gl = impl_from_opengl_drawable(base);
 +
 +    TRACE("drawable %s, flags %#x\n", debugstr_opengl_drawable(base), flags);
 +
-+    /* win32u has already put the new size in base. */
-+    if (flags & GL_FLUSH_UPDATED) osmesa_drawable_resize(gl, osmesa_drawable_size(gl));
-+
-+    /* Front-buffer drawing flushed (opengl32 sets it only then, flush_context in
-+     * dlls/opengl32/unix_wgl.c). */
-+    if (flags & GL_FLUSH_PRESENT)
++    /* win32u has put the new size in base. Mesa reads a window's size only when the surface is
++     * made current and after a swap. opengl32 flushes before the calls that depend on the size
++     * (glViewport, glClear, glReadPixels, glDrawPixels: flush_context in
++     * dlls/opengl32/unix_wgl.c), so a surface current here is made current again: the frame
++     * about to be drawn then has the new size, not only the one after the next swap. */
++    if (flags & GL_FLUSH_UPDATED)
 +    {
-+        if (!(flags & GL_FLUSH_FINISHED)) funcs->p_glFinish();
-+        osmesa_present(gl);
++        SIZE size = drawable_size(base);
++        EGLContext context = funcs->p_eglGetCurrentContext();
++        EGLSurface draw = funcs->p_eglGetCurrentSurface(EGL_DRAW);
++        EGLSurface read = funcs->p_eglGetCurrentSurface(EGL_READ);
++
++        be_gl_window_set_size(gl->window, size.cx, size.cy);
++        if (context && (draw == base->surface || read == base->surface))
++        {
++            funcs->p_eglMakeCurrent(egl->display, EGL_NO_SURFACE, EGL_NO_SURFACE, context);
++            if (!funcs->p_eglMakeCurrent(egl->display, draw, read, context))
++                WARN("eglMakeCurrent after a resize failed, error %#x\n", funcs->p_eglGetError());
++        }
 +    }
++    /* GL_FLUSH_INTERVAL: Mesa's EGL driver for RenkuOS has no swap interval to set. */
 +}
 +
-+static BOOL osmesa_surface_swap(struct opengl_drawable *base)
++static BOOL renku_drawable_swap(struct opengl_drawable *base)
 +{
-+    struct osmesa_drawable *gl = impl_from_opengl_drawable(base);
++    struct renku_gl_drawable *gl = impl_from_opengl_drawable(base);
++    struct renku_client_surface *surface = impl_from_client_surface(base->client);
 +
 +    TRACE("drawable %s\n", debugstr_opengl_drawable(base));
 +
-+    /* llvmpipe must have finished writing the buffer before it is copied. */
-+    funcs->p_glFinish();
-+    osmesa_present(gl);
++    /* The swap hands the frame to the window, after llvmpipe has finished it. */
++    if (!funcs->p_eglSwapBuffers(egl->display, base->surface))
++    {
++        WARN("eglSwapBuffers failed, error %#x\n", funcs->p_eglGetError());
++        return FALSE;
++    }
++    if (be_gl_window_frame(gl->window, &surface->bits, &surface->stride, &surface->width, &surface->height))
++    {
++        client_surface_present(&surface->client);
++        surface->bits = NULL;
++    }
 +    return TRUE;
 +}
 +
-+static const struct opengl_drawable_funcs osmesa_surface_funcs =
++static const struct opengl_drawable_funcs renku_drawable_funcs =
 +{
-+    .size = sizeof(struct osmesa_drawable),
-+    .destroy = osmesa_drawable_destroy,
-+    .flush = osmesa_surface_flush,
-+    .swap = osmesa_surface_swap,
-+};
-+
-+static const struct opengl_drawable_funcs osmesa_pbuffer_funcs =
-+{
-+    .size = sizeof(struct osmesa_drawable),
-+    .destroy = osmesa_drawable_destroy,
++    .size = sizeof(struct renku_gl_drawable),
++    .destroy = renku_drawable_destroy,
++    .flush = renku_drawable_flush,
++    .swap = renku_drawable_swap,
 +};
 +
 +/**********************************************************************
 + *          driver functions
 + */
-+static void *osmesa_get_proc_address(const char *name)
++static void renku_init_egl_platform(struct egl_platform *platform)
 +{
-+    void *proc = p_OSMesaGetProcAddress(name);
-+    if (!proc) proc = dlsym(osmesa_handle, name);
-+    return proc;
++    /* Type 0: win32u opens eglGetDisplay(EGL_DEFAULT_DISPLAY), the native platform, the only
++     * one on which Mesa makes window surfaces (eglCreateWindowSurface refuses them on the
++     * surfaceless and device platforms, src/egl/main/eglapi.c). */
++    platform->type = 0;
++    platform->native_display = 0;
++    egl = platform;
 +}
 +
-+/* 32-bit BGRA, the layout of OSMESA_BGRA and of a 32-bpp BI_RGB DIB. */
-+static const struct
++static BOOL renku_opengl_surface_create(struct client_surface *client, int format, struct opengl_drawable **drawable)
 +{
-+    BYTE alpha_bits;
-+    BYTE depth_bits;
-+} osmesa_pixel_formats[] =
-+{
-+    { 8, 24 },
-+    { 8, 16 },
-+    { 0, 24 },
-+};
-+
-+static UINT osmesa_init_pixel_formats(UINT *onscreen_count)
-+{
-+    *onscreen_count = ARRAY_SIZE(osmesa_pixel_formats);
-+    return ARRAY_SIZE(osmesa_pixel_formats);
-+}
-+
-+static BOOL osmesa_describe_pixel_format(int format, struct wgl_pixel_format *descr)
-+{
-+    if (format <= 0 || format > ARRAY_SIZE(osmesa_pixel_formats)) return FALSE;
-+
-+    memset(descr, 0, sizeof(*descr));
-+    descr->pfd.nSize        = sizeof(descr->pfd);
-+    descr->pfd.nVersion     = 1;
-+    descr->pfd.dwFlags      = PFD_SUPPORT_OPENGL | PFD_DRAW_TO_WINDOW | PFD_DOUBLEBUFFER |
-+                              PFD_GENERIC_FORMAT;
-+    descr->pfd.iPixelType   = PFD_TYPE_RGBA;
-+    descr->pfd.cColorBits   = 32;
-+    descr->pfd.cRedBits     = 8;
-+    descr->pfd.cRedShift    = 16;
-+    descr->pfd.cGreenBits   = 8;
-+    descr->pfd.cGreenShift  = 8;
-+    descr->pfd.cBlueBits    = 8;
-+    descr->pfd.cBlueShift   = 0;
-+    descr->pfd.cAlphaBits   = osmesa_pixel_formats[format - 1].alpha_bits;
-+    descr->pfd.cAlphaShift  = osmesa_pixel_formats[format - 1].alpha_bits ? 24 : 0;
-+    descr->pfd.cDepthBits   = osmesa_pixel_formats[format - 1].depth_bits;
-+    descr->pfd.cStencilBits = 8;
-+    descr->pfd.iLayerType   = PFD_MAIN_PLANE;
-+
-+    /* The WGL pixel type, not the PFD one. PFD_TYPE_RGBA is 0, and opengl32 reads a zero
-+     * pixel_type on the first format as "the driver gives no ARB attributes": it then calls
-+     * a driver entry point that is never set, a null call. */
-+    descr->pixel_type         = WGL_TYPE_RGBA_ARB;
-+    descr->draw_to_pbuffer    = 1;
-+    descr->max_pbuffer_width  = OSMESA_MAX_PBUFFER_SIZE;
-+    descr->max_pbuffer_height = OSMESA_MAX_PBUFFER_SIZE;
-+    descr->max_pbuffer_pixels = OSMESA_MAX_PBUFFER_SIZE * OSMESA_MAX_PBUFFER_SIZE;
-+    return TRUE;
-+}
-+
-+static void osmesa_init_extensions(struct opengl_funcs *funcs, BOOLEAN extensions[GL_EXTENSION_COUNT])
-+{
-+    /* No driver-specific WGL extensions; win32u adds its own. */
-+}
-+
-+static struct opengl_context *osmesa_context_create(const struct opengl_context_attrs *attrs,
-+                                                    struct opengl_context *share)
-+{
-+    OSMesaContext host_share = share ? share->host_context : NULL;
-+    int os_attribs[16], *attr = os_attribs;
-+    int profile = OSMESA_COMPAT_PROFILE;
-+    struct opengl_context *context;
-+    OSMesaContext ctx;
-+
-+    TRACE("attrs %s, share %p\n", debugstr_opengl_context_attrs(attrs), share);
-+
-+    if (attrs->profile & WGL_CONTEXT_ES2_PROFILE_BIT_EXT)
-+    {
-+        WARN("OpenGL ES contexts are not supported\n");
-+        return NULL;
-+    }
-+    if (attrs->profile & WGL_CONTEXT_CORE_PROFILE_BIT_ARB) profile = OSMESA_CORE_PROFILE;
-+    /* attrs->flags (debug, forward-compatible) and no_error have no OSMesa attribute, and
-+     * OSMesaCreateContextAttribs rejects attributes it does not know. */
-+
-+    *attr++ = OSMESA_FORMAT;        *attr++ = OSMESA_BGRA;
-+    *attr++ = OSMESA_DEPTH_BITS;    *attr++ = 24;
-+    *attr++ = OSMESA_STENCIL_BITS;  *attr++ = 8;
-+    *attr++ = OSMESA_ACCUM_BITS;    *attr++ = 0;
-+    *attr++ = OSMESA_PROFILE;       *attr++ = profile;
-+    if (attrs->major != -1)
-+    {
-+        *attr++ = OSMESA_CONTEXT_MAJOR_VERSION; *attr++ = attrs->major;
-+        *attr++ = OSMESA_CONTEXT_MINOR_VERSION; *attr++ = attrs->minor != -1 ? attrs->minor : 0;
-+    }
-+    else if (profile == OSMESA_CORE_PROFILE)
-+    {
-+        /* OSMesa defaults to version 1.0, which no core profile has. 3.2 is the lowest core
-+         * version, and Mesa still returns the highest it supports. */
-+        *attr++ = OSMESA_CONTEXT_MAJOR_VERSION; *attr++ = 3;
-+        *attr++ = OSMESA_CONTEXT_MINOR_VERSION; *attr++ = 2;
-+    }
-+    *attr = 0;
-+
-+    ctx = p_OSMesaCreateContextAttribs(os_attribs, host_share);
-+    if (!ctx && profile == OSMESA_COMPAT_PROFILE && attrs->major == -1)
-+        ctx = p_OSMesaCreateContextExt(OSMESA_BGRA, 24, 8, 0, host_share);
-+    if (!ctx)
-+    {
-+        WARN("OSMesa context creation failed for attrs %s\n", debugstr_opengl_context_attrs(attrs));
-+        return NULL;
-+    }
-+
-+    if (!(context = calloc(1, sizeof(*context))))
-+    {
-+        p_OSMesaDestroyContext(ctx);
-+        return NULL;
-+    }
-+    context->host_context = ctx;
-+    TRACE("-> %p/%p\n", context, ctx);
-+    return context;
-+}
-+
-+static BOOL osmesa_context_destroy(struct opengl_context *context)
-+{
-+    TRACE("context %p\n", context);
-+
-+    if (context->host_context) p_OSMesaDestroyContext(context->host_context);
-+    free(context);
-+    return TRUE;
-+}
-+
-+static BOOL osmesa_context_activate(struct opengl_context *context, struct opengl_drawable *draw_base,
-+                                    struct opengl_drawable *read_base)
-+{
-+    struct osmesa_drawable *draw;
-+
-+    TRACE("context %p, draw %s, read %s\n", context, debugstr_opengl_drawable(draw_base),
-+          debugstr_opengl_drawable(read_base));
-+
-+    if (!context || !context->host_context || !draw_base) return FALSE;
-+    /* An OSMesa context renders into exactly one buffer, so reads come from the draw one. */
-+    if (read_base && read_base != draw_base) FIXME("separate read drawable not supported\n");
-+
-+    draw = impl_from_opengl_drawable(draw_base);
-+    if (!draw->buffer && !osmesa_drawable_resize(draw, osmesa_drawable_size(draw))) return FALSE;
-+
-+    if (!p_OSMesaMakeCurrent(context->host_context, draw->buffer, GL_UNSIGNED_BYTE,
-+                             draw->width, draw->height))
-+    {
-+        ERR("OSMesaMakeCurrent failed\n");
-+        return FALSE;
-+    }
-+    /* Top row first, like the DIB present() draws from: no vertical flip. */
-+    p_OSMesaPixelStore(OSMESA_Y_UP, 0);
-+    return TRUE;
-+}
-+
-+static BOOL osmesa_cleanup_thread(void)
-+{
-+    /* OSMesaMakeCurrent(NULL, NULL, ...) unbinds (Mesa 22.0.5, osmesa.c). */
-+    return p_OSMesaMakeCurrent(NULL, NULL, 0, 0, 0);
-+}
-+
-+static struct osmesa_drawable *osmesa_offscreen_create(int format, SIZE size)
-+{
-+    struct osmesa_drawable *gl;
-+
-+    if (!(gl = opengl_drawable_create(&osmesa_pbuffer_funcs, format, NULL, &size))) return NULL;
-+    osmesa_drawable_map_buffers(gl);
-+    if (!osmesa_drawable_resize(gl, size))
-+    {
-+        opengl_drawable_release(&gl->base);
-+        return NULL;
-+    }
-+    return gl;
-+}
-+
-+static BOOL osmesa_surface_create(struct client_surface *client, int format, struct opengl_drawable **drawable)
-+{
-+    struct osmesa_drawable *gl;
++    struct renku_gl_drawable *gl;
++    EGLConfig config;
++    SIZE size;
 +
 +    TRACE("client %s, format %d\n", debugstr_client_surface(client), format);
 +
@@ -7576,101 +7522,47 @@ index 00000000..d7e5f28c
 +        ERR("unexpected client surface %s\n", debugstr_client_surface(client));
 +        return FALSE;
 +    }
-+    if (!(gl = opengl_drawable_create(&osmesa_surface_funcs, format, client, NULL))) return FALSE;
-+    osmesa_drawable_map_buffers(gl);
-+    if (!osmesa_drawable_resize(gl, osmesa_drawable_size(gl)))
++    if (!egl->config_count) return FALSE;
++    config = egl->configs[(format - 1) % egl->config_count];
++
++    if (!(gl = opengl_drawable_create(&renku_drawable_funcs, format, client, NULL))) return FALSE;
++
++    /* Mesa's surfaces are all double-buffered, so front-buffer drawing goes to the back buffer
++     * and a front-buffer flush becomes a swap (GL_FLUSH_FORCE_SWAP, dlls/opengl32/unix_wgl.c),
++     * as in winewayland.drv. */
++    opengl_drawable_map_buffer(&gl->base, GL_FRONT_LEFT, GL_BACK_LEFT);
++    opengl_drawable_map_buffer(&gl->base, GL_FRONT, GL_BACK);
++    opengl_drawable_map_buffer(&gl->base, GL_FRONT_AND_BACK, GL_BACK);
++
++    size = drawable_size(&gl->base);
++    if (!(gl->window = be_gl_window_create(size.cx, size.cy))) goto failed;
++    if (!(gl->base.surface = funcs->p_eglCreateWindowSurface(egl->display, config,
++                                                             be_gl_window_native(gl->window), NULL)))
 +    {
-+        opengl_drawable_release(&gl->base);
-+        return FALSE;
++        WARN("eglCreateWindowSurface failed, error %#x\n", funcs->p_eglGetError());
++        goto failed;
 +    }
 +
-+    TRACE("created drawable %s\n", debugstr_opengl_drawable(&gl->base));
++    TRACE("created drawable %s, EGL surface %p\n", debugstr_opengl_drawable(&gl->base), gl->base.surface);
 +    *drawable = &gl->base;
-+    return TRUE;
-+}
-+
-+static BOOL osmesa_pbuffer_create(HDC hdc, int format, SIZE size, BOOL largest, GLenum texture_format,
-+                                  GLenum texture_target, GLint max_level, struct opengl_drawable **drawable)
-+{
-+    struct osmesa_drawable *gl;
-+
-+    TRACE("hdc %p, format %d, size %dx%d, largest %u\n", hdc, format, (int)size.cx, (int)size.cy, largest);
-+
-+    if (largest)
-+    {
-+        size.cx = min(size.cx, OSMESA_MAX_PBUFFER_SIZE);
-+        size.cy = min(size.cy, OSMESA_MAX_PBUFFER_SIZE);
-+    }
-+    else if (size.cx > OSMESA_MAX_PBUFFER_SIZE || size.cy > OSMESA_MAX_PBUFFER_SIZE)
-+        return FALSE;
-+
-+    if (!(gl = osmesa_offscreen_create(format, size))) return FALSE;
-+    *drawable = &gl->base;
-+    return TRUE;
-+}
-+
-+/* win32u makes its internal root and thread contexts current on this when there is no
-+ * drawable. OSMesa cannot bind a context without a buffer, so it is 1x1. */
-+static BOOL osmesa_null_surface_create(int format, struct opengl_drawable **drawable)
-+{
-+    static const SIZE size = {1, 1};
-+    struct osmesa_drawable *gl;
-+
-+    if (!(gl = osmesa_offscreen_create(format, size))) return FALSE;
-+    *drawable = &gl->base;
-+    return TRUE;
-+}
-+
-+static const struct opengl_driver_funcs osmesa_driver_funcs =
-+{
-+    .p_get_proc_address      = osmesa_get_proc_address,
-+    .p_init_pixel_formats    = osmesa_init_pixel_formats,
-+    .p_describe_pixel_format = osmesa_describe_pixel_format,
-+    .p_init_extensions       = osmesa_init_extensions,
-+    .p_surface_create        = osmesa_surface_create,
-+    .p_context_create        = osmesa_context_create,
-+    .p_context_destroy       = osmesa_context_destroy,
-+    .p_context_activate      = osmesa_context_activate,
-+    .p_pbuffer_create        = osmesa_pbuffer_create,
-+    .p_null_surface_create   = osmesa_null_surface_create,
-+    .p_cleanup_thread        = osmesa_cleanup_thread,
-+    /* Not verified that Mesa 22 shares objects between core and compatibility contexts;
-+     * this makes win32u keep a root context per profile, so a context shares only with
-+     * its own kind. */
-+    .broken_sharing          = TRUE,
-+};
-+
-+static BOOL osmesa_load(void)
-+{
-+    if (!(osmesa_handle = dlopen(SONAME_LIBOSMESA, RTLD_NOW | RTLD_GLOBAL)))
-+    {
-+        ERR("failed to load %s: %s\n", SONAME_LIBOSMESA, dlerror());
-+        return FALSE;
-+    }
-+
-+#define LOAD_FUNCPTR(f) \
-+    if (!(p_##f = dlsym(osmesa_handle, #f))) { ERR("%s not found in %s\n", #f, SONAME_LIBOSMESA); goto failed; }
-+    LOAD_FUNCPTR(OSMesaCreateContextAttribs)
-+    LOAD_FUNCPTR(OSMesaCreateContextExt)
-+    LOAD_FUNCPTR(OSMesaDestroyContext)
-+    LOAD_FUNCPTR(OSMesaMakeCurrent)
-+    LOAD_FUNCPTR(OSMesaGetCurrentContext)
-+    LOAD_FUNCPTR(OSMesaGetColorBuffer)
-+    LOAD_FUNCPTR(OSMesaPixelStore)
-+    LOAD_FUNCPTR(OSMesaGetProcAddress)
-+#undef LOAD_FUNCPTR
 +    return TRUE;
 +
 +failed:
-+    dlclose(osmesa_handle);
-+    osmesa_handle = NULL;
++    opengl_drawable_release(&gl->base);
 +    return FALSE;
 +}
++
++static struct opengl_driver_funcs renku_driver_funcs =
++{
++    .p_init_egl_platform = renku_init_egl_platform,
++    .p_surface_create    = renku_opengl_surface_create,
++};
 +
 +/***********************************************************************
 + *          RENKU_OpenGLInit
 + *
-+ * Called once per process, when win32u first needs GL (display_funcs_init).
++ * Called once per process, when win32u first needs GL (display_funcs_init), with win32u's own
++ * EGL functions in *driver_funcs when it has loaded libEGL.
 + */
 +UINT RENKU_OpenGLInit(UINT version, const struct opengl_funcs *opengl_funcs,
 +                      const struct opengl_driver_funcs **driver_funcs)
@@ -7680,24 +7572,37 @@ index 00000000..d7e5f28c
 +        ERR("version mismatch, win32u wants %u but the driver has %u\n", version, WINE_OPENGL_DRIVER_VERSION);
 +        return STATUS_INVALID_PARAMETER;
 +    }
-+    if (!osmesa_load()) return STATUS_NOT_SUPPORTED;
-+
++    if (!opengl_funcs->egl_handle)
++    {
++        ERR("%s did not load, no OpenGL\n", SONAME_LIBEGL);
++        return STATUS_NOT_SUPPORTED;
++    }
 +    funcs = opengl_funcs;
-+    *driver_funcs = &osmesa_driver_funcs;
-+    TRACE("OpenGL through %s\n", SONAME_LIBOSMESA);
++
++    renku_driver_funcs.p_get_proc_address      = (*driver_funcs)->p_get_proc_address;
++    renku_driver_funcs.p_init_pixel_formats    = (*driver_funcs)->p_init_pixel_formats;
++    renku_driver_funcs.p_describe_pixel_format = (*driver_funcs)->p_describe_pixel_format;
++    renku_driver_funcs.p_init_extensions       = (*driver_funcs)->p_init_extensions;
++    renku_driver_funcs.p_context_create        = (*driver_funcs)->p_context_create;
++    renku_driver_funcs.p_context_destroy       = (*driver_funcs)->p_context_destroy;
++    renku_driver_funcs.p_context_activate      = (*driver_funcs)->p_context_activate;
++    renku_driver_funcs.p_pbuffer_create        = (*driver_funcs)->p_pbuffer_create;
++
++    *driver_funcs = &renku_driver_funcs;
++    TRACE("OpenGL through %s\n", SONAME_LIBEGL);
 +    return STATUS_SUCCESS;
 +}
 +
-+#else /* SONAME_LIBOSMESA */
++#else /* SONAME_LIBEGL */
 +
 +UINT RENKU_OpenGLInit(UINT version, const struct opengl_funcs *opengl_funcs,
 +                      const struct opengl_driver_funcs **driver_funcs)
 +{
-+    ERR("built without OSMesa, no OpenGL\n");
++    ERR("built without EGL, no OpenGL\n");
 +    return STATUS_NOT_SUPPORTED;
 +}
 +
-+#endif /* SONAME_LIBOSMESA */
++#endif /* SONAME_LIBEGL */
 diff --git a/dlls/winerenku.drv/renku.h b/dlls/winerenku.drv/renku.h
 index 6051b58a..2b9370d9 100644
 --- a/dlls/winerenku.drv/renku.h
@@ -7723,7 +7628,7 @@ index 6051b58a..2b9370d9 100644
  extern struct window_surface *renku_surface_create(HWND hwnd, struct be_window *window,
                                                     const RECT *rect);
 diff --git a/dlls/winerenku.drv/renku_be.h b/dlls/winerenku.drv/renku_be.h
-index d0119f32..7edff3a5 100644
+index d0119f32..adadc46e 100644
 --- a/dlls/winerenku.drv/renku_be.h
 +++ b/dlls/winerenku.drv/renku_be.h
 @@ -59,6 +59,8 @@ struct be_bitmap;
@@ -7735,7 +7640,7 @@ index d0119f32..7edff3a5 100644
  
  /* One BWindow. The handle is reference counted and stays valid after the BWindow has gone:
   * every call on it then does nothing. */
-@@ -107,6 +109,21 @@ void be_window_set_bitmap(struct be_window *window, struct be_bitmap *bitmap, in
+@@ -107,6 +109,39 @@ void be_window_set_bitmap(struct be_window *window, struct be_bitmap *bitmap, in
  /* Redraw rect, in window coordinates. */
  void be_window_invalidate(struct be_window *window, const struct be_rect *rect);
  
@@ -7753,6 +7658,24 @@ index d0119f32..7edff3a5 100644
 +void be_layer_set_bitmap(struct be_layer *layer, struct be_bitmap *bitmap);
 +/* Removes the layer and frees the handle. */
 +void be_layer_destroy(struct be_layer *layer);
++
++/* The native window of an OpenGL window surface: what Mesa's EGL driver for RenkuOS takes as
++ * eglCreateWindowSurface's native window (a BitmapHook). Mesa asks it the surface's size and
++ * hands it every frame. */
++struct be_gl_window;
++struct be_gl_window *be_gl_window_create(int width, int height);
++/* The pointer to pass to eglCreateWindowSurface. */
++void *be_gl_window_native(struct be_gl_window *window);
++/* The size the frames after the next swap or make-current should have. */
++void be_gl_window_set_size(struct be_gl_window *window, int width, int height);
++/* The frame the last swap handed over, once: B, G, R, A in memory, top row first, stride bytes
++ * a row, width x height pixels in the bitmap's top-left corner. Valid until the next swap.
++ * Returns 0 if no frame came since the last call. */
++int be_gl_window_frame(struct be_gl_window *window, const void **bits, int *stride, int *width,
++                       int *height);
++/* The driver is done with it: after eglDestroySurface, or when eglCreateWindowSurface failed.
++ * It is freed once Mesa is done with it too. */
++void be_gl_window_release(struct be_gl_window *window);
 +
  /* Events from the Be side, in the order they happened. */
  enum be_event_type
@@ -7806,10 +7729,10 @@ index e7305319..c1b9a0b2 100644
 2.47.3
 
 
-From 262228eeb39d402877c7e1735def67c3c988d646 Mon Sep 17 00:00:00 2001
+From 8d0eadbabeb668ced37afdc5da5737477efd6233 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 12 Nov 2026 12:36:22 +1000
-Subject: [PATCH 19/31] winerenku.drv: Show a window in a view of another
+Subject: [PATCH 19/35] winerenku.drv: Show a window in a view of another
  program.
 
 A plug-in host shows a bridged Windows plug-in's editor inside its own
@@ -7888,7 +7811,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 dlls/winerenku.drv/renku_host.h
 
 diff --git a/dlls/winerenku.drv/Makefile.in b/dlls/winerenku.drv/Makefile.in
-index 9177554c..0a5d4efd 100644
+index 212df103..e4dae64b 100644
 --- a/dlls/winerenku.drv/Makefile.in
 +++ b/dlls/winerenku.drv/Makefile.in
 @@ -8,6 +8,7 @@ SOURCES = \
@@ -7897,8 +7820,8 @@ index 9177554c..0a5d4efd 100644
  	be_event.cpp \
 +	be_host.cpp \
  	be_keymap.cpp \
+ 	be_opengl.cpp \
  	be_window.cpp \
- 	clipboard.c \
 diff --git a/dlls/winerenku.drv/be_app.cpp b/dlls/winerenku.drv/be_app.cpp
 index c63abf43..c0925426 100644
 --- a/dlls/winerenku.drv/be_app.cpp
@@ -8508,12 +8431,12 @@ index 2b9370d9..4ce80765 100644
  
  /* UTF-8 copy of a Win32 string, malloc()ed; NULL on failure. */
 diff --git a/dlls/winerenku.drv/renku_be.h b/dlls/winerenku.drv/renku_be.h
-index 7edff3a5..9e5785e5 100644
+index adadc46e..ba7c4ac6 100644
 --- a/dlls/winerenku.drv/renku_be.h
 +++ b/dlls/winerenku.drv/renku_be.h
-@@ -124,6 +124,31 @@ void be_layer_set_bitmap(struct be_layer *layer, struct be_bitmap *bitmap);
- /* Removes the layer and frees the handle. */
- void be_layer_destroy(struct be_layer *layer);
+@@ -142,6 +142,31 @@ int be_gl_window_frame(struct be_gl_window *window, const void **bits, int *stri
+  * It is freed once Mesa is done with it too. */
+ void be_gl_window_release(struct be_gl_window *window);
  
 +/* A host: a native program that shows one Wine window in a view of its own, instead of the
 + * window getting a BWindow (renku_host.h has the protocol). The handle is reference counted;
@@ -8543,7 +8466,7 @@ index 7edff3a5..9e5785e5 100644
  /* Events from the Be side, in the order they happened. */
  enum be_event_type
  {
-@@ -137,6 +162,7 @@ enum be_event_type
+@@ -155,6 +180,7 @@ enum be_event_type
      BE_EVENT_MINIMIZE,      /* down: minimize (1) or restore (0), from the decorator or the Deskbar */
      BE_EVENT_ZOOM,          /* the decorator's zoom button */
      BE_EVENT_CLIPBOARD,     /* another program changed the system clipboard (be_clipboard_watch) */
@@ -9015,10 +8938,10 @@ index c1b9a0b2..fc986d6b 100644
 2.47.3
 
 
-From 1429db178fc710a85d0fb9ecb433a34d0fe2057f Mon Sep 17 00:00:00 2001
+From 8bedc357b3ecebee12b5626a461dea7f79f4b78e Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:18 +1000
-Subject: [PATCH 20/31] winemediakit.drv: Add a Media Kit audio driver
+Subject: [PATCH 20/35] winemediakit.drv: Add a Media Kit audio driver
  (playback).
 
 The only audio driver the RenkuOS port builds is wineoss, and it needs OSS
@@ -9090,7 +9013,7 @@ GetMixFormat; a running stream keeps its player).
  create mode 100644 dlls/winemediakit.drv/mediakit.c
 
 diff --git a/configure.ac b/configure.ac
-index 44ccfe4a..16822019 100644
+index 0a5af197..1431de09 100644
 --- a/configure.ac
 +++ b/configure.ac
 @@ -44,6 +44,7 @@ AC_ARG_WITH(gstreamer, AS_HELP_STRING([--without-gstreamer],[do not use GStreame
@@ -9101,10 +9024,10 @@ index 44ccfe4a..16822019 100644
  AC_ARG_WITH(mingw,     AS_HELP_STRING([--without-mingw],[do not use the MinGW cross-compiler]))
  AC_ARG_WITH(netapi,    AS_HELP_STRING([--without-netapi],[do not use the Samba NetAPI library]))
  AC_ARG_WITH(opencl,    AS_HELP_STRING([--without-opencl],[do not use OpenCL]),
-@@ -1513,9 +1514,20 @@ case $host_os in
-     fi
-     WINE_ERROR_WITH(osmesa,[test "x$with_renku" != "xno" -a -z "$ac_cv_lib_soname_OSMesa"],
-                     [OSMesa development files (GL/osmesa.h, libOSMesa) not found, the RenkuOS driver won't support OpenGL.])
+@@ -1508,9 +1509,20 @@ case $host_os in
+     dnl (SONAME_LIBEGL, found above). Without it the driver has no OpenGL and no Direct3D.
+     WINE_ERROR_WITH(opengl,[test "x$with_renku" != "xno" -a -z "$ac_cv_lib_soname_EGL"],
+                     [EGL ${notice_platform}development files not found, the RenkuOS driver won't support OpenGL.])
 +    dnl The Media Kit audio driver (winemediakit.drv): BSoundPlayer and the system mixer.
 +    if test "x$with_mediakit" != "xno"
 +    then
@@ -9122,7 +9045,7 @@ index 44ccfe4a..16822019 100644
      ;;
  esac
  
-@@ -1944,8 +1956,8 @@ WINE_NOTICE_WITH(netapi,[test "x$ac_cv_lib_soname_netapi" = "x"],
+@@ -1939,8 +1951,8 @@ WINE_NOTICE_WITH(netapi,[test "x$ac_cv_lib_soname_netapi" = "x"],
  
  
  dnl **** Check for any sound system ****
@@ -9133,7 +9056,7 @@ index 44ccfe4a..16822019 100644
  then
      WINE_WARNING([No sound system was found. Windows applications will be silent.])
  fi
-@@ -3363,6 +3375,7 @@ WINE_CONFIG_MAKEFILE(dlls/winegstreamer)
+@@ -3360,6 +3372,7 @@ WINE_CONFIG_MAKEFILE(dlls/winegstreamer)
  WINE_CONFIG_MAKEFILE(dlls/winehid.sys)
  WINE_CONFIG_MAKEFILE(dlls/winemac.drv)
  WINE_CONFIG_MAKEFILE(dlls/winemapi)
@@ -11184,10 +11107,10 @@ index 00000000..dcb6d8f1
 2.47.3
 
 
-From 351bfb7c8497564afe2c1d000c6463517e59df07 Mon Sep 17 00:00:00 2001
+From 7e0773a17b48c69bef5c4ff586240cfe116c3668 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 11:21:13 +1000
-Subject: [PATCH 21/31] winemediakit.drv: Capture through BMediaRecorder.
+Subject: [PATCH 21/35] winemediakit.drv: Capture through BMediaRecorder.
 
 The driver offered no capture endpoint, so programs that record (voice
 chat, tuners, recorders) found no microphone.
@@ -12141,10 +12064,10 @@ index dcb6d8f1..914f065d 100644
 2.47.3
 
 
-From d5a2024c68d697739db85c31b07d59b78a120f52 Mon Sep 17 00:00:00 2001
+From fd03f4db47be0faca881adb677dc2f12b260f9c6 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:25 +1000
-Subject: [PATCH 22/31] mmdevapi: Try the Media Kit driver first.
+Subject: [PATCH 22/35] mmdevapi: Try the Media Kit driver first.
 
 mmdevapi picks the audio driver from default_list when the prefix sets
 none (HKCU\Software\Wine\Drivers, Audio). Put "mediakit"
@@ -12188,10 +12111,10 @@ index 70eace86..e3bf759e 100644
 2.47.3
 
 
-From f78ab7385c567ea221e30bd21edb3c26526f5f25 Mon Sep 17 00:00:00 2001
+From 963596defda31d2e314dd7c756f353336a0306dc Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 14:57:02 +1000
-Subject: [PATCH 23/31] winemediakit.drv: Lower the latency of shared streams.
+Subject: [PATCH 23/35] winemediakit.drv: Lower the latency of shared streams.
 
 A guitar amplifier simulator played through the driver, in its "low
 latency" WASAPI mode at its smallest buffer, was audibly late. The
@@ -12560,10 +12483,10 @@ index 914f065d..7ef59d2f 100644
 2.47.3
 
 
-From 7ef4ace8d6a2bc73b592316f819ce89eb0558562 Mon Sep 17 00:00:00 2001
+From 25025bc822e0566da95f78485deeaaf12c835ea5 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
-Subject: [PATCH 24/31] winemediakit.drv: Play exclusive streams straight to
+Subject: [PATCH 24/35] winemediakit.drv: Play exclusive streams straight to
  the sound card.
 
 Shared streams go through the system mixer, and its buffer comes on top
@@ -13163,10 +13086,10 @@ index 7ef59d2f..503ca24a 100644
 2.47.3
 
 
-From c2fe6972b40e7d7ad11c0ca6f5cc4b7273561033 Mon Sep 17 00:00:00 2001
+From ea2725e15f83a865417f1066a2e0004b26a696f6 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
-Subject: [PATCH 25/31] mmdevapi: Let winemediakit.drv take event-driven
+Subject: [PATCH 25/35] mmdevapi: Let winemediakit.drv take event-driven
  exclusive streams.
 
 adjust_timing() refuses every event-driven exclusive stream with
@@ -13212,10 +13135,10 @@ index e22dae1b..e5b5fe4c 100644
 2.47.3
 
 
-From d8815146743d8669cbccbf395a6bcb597b4238d5 Mon Sep 17 00:00:00 2001
+From c2e5d0d52ee5d6021a80698b44b658e19e0a7812 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 16:50:38 +1000
-Subject: [PATCH 26/31] winemediakit.drv: Let an exclusive stream have fewer
+Subject: [PATCH 26/35] winemediakit.drv: Let an exclusive stream have fewer
  channels than the device.
 
 A program that uses only the first input of a stereo interface opens an
@@ -13366,10 +13289,10 @@ index 503ca24a..48466c03 100644
 2.47.3
 
 
-From fa4fd6b74428dc47e6bc754279a821490015025a Mon Sep 17 00:00:00 2001
+From 090a2b41725094f8479c2943c9a00c55f5f14648 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 27/31] server: Set thread priorities on Haiku.
+Subject: [PATCH 27/35] server: Set thread priorities on Haiku.
 
 apply_thread_priority() had no Haiku version, so every Wine thread ran at
 B_NORMAL_PRIORITY whatever the program asked for. An audio program's
@@ -13483,7 +13406,7 @@ index 00000000..cc67dd98
 +
 +#endif /* __HAIKU__ */
 diff --git a/server/thread.c b/server/thread.c
-index 4522128d..1ff16ca4 100644
+index 68820271..ddae9943 100644
 --- a/server/thread.c
 +++ b/server/thread.c
 @@ -335,6 +335,31 @@ static void apply_thread_priority( struct thread *thread )
@@ -13522,10 +13445,10 @@ index 4522128d..1ff16ca4 100644
 2.47.3
 
 
-From bb51678f2f550da88967f9161cec530b4120f42a Mon Sep 17 00:00:00 2001
+From e7ce925ecd32f5dfb75dae5de1ba619acd9aa3d2 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 28/31] avrt: Give MMCSS audio tasks a real-time priority on
+Subject: [PATCH 28/35] avrt: Give MMCSS audio tasks a real-time priority on
  Haiku.
 
 AvSetMmThreadCharacteristics() was a stub. On Windows, MMCSS runs an audio
@@ -13849,10 +13772,10 @@ index 00000000..20e14bf6
 2.47.3
 
 
-From 72da18d98cd3df899e2dfe0e8aca8103ebcb84c3 Mon Sep 17 00:00:00 2001
+From c123581a8781766fe00413fe1e962e0786a56a02 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 29/31] winemediakit.drv: Run the event thread in the real-time
+Subject: [PATCH 29/35] winemediakit.drv: Run the event thread in the real-time
  band.
 
 The stream's event thread wakes the client at every period. It ran at
@@ -13921,10 +13844,10 @@ index 48466c03..946aa068 100644
 2.47.3
 
 
-From 394a9a25cd9d6a02dc5c43dbe828bf09f24cca82 Mon Sep 17 00:00:00 2001
+From 56f020947f9d94e36295f84276e3ab48eb037d5a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 18:46:45 +1000
-Subject: [PATCH 30/31] winemediakit.drv: Fix exclusive streams whose period is
+Subject: [PATCH 30/35] winemediakit.drv: Fix exclusive streams whose period is
  not the device's buffer.
 
 An exclusive stream's buffer is one period, which the device's buffers
@@ -14168,10 +14091,10 @@ index 946aa068..0a018c01 100644
 2.47.3
 
 
-From d40fb0b24b074b3b71744da22fbe1a6776f81b13 Mon Sep 17 00:00:00 2001
+From 3b2480ad691e0bf9f9dc29b6b092697b1d1641cd Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 09:39:54 +1000
-Subject: [PATCH 31/31] winemediakit.drv: Keep exclusive events in the card's
+Subject: [PATCH 31/35] winemediakit.drv: Keep exclusive events in the card's
  time, and capture as the input comes.
 
 A duplex program (an amplifier simulator, JUCE's WASAPI loop in exclusive
@@ -14471,6 +14394,1226 @@ index 0a018c01..038c1755 100644
  
      if (stream->held_frames >= stream->period_frames)
          *params->frames = stream->period_frames;
+-- 
+2.47.3
+
+
+From fdfd00b5480d3785b45375ff715f497639af3000 Mon Sep 17 00:00:00 2001
+From: rations <ehqcar@proton.me>
+Date: Sun, 22 Nov 2026 16:33:28 +1000
+Subject: [PATCH 32/35] dwrite: Use the DOS path of a GDI font's file in
+ CreateFontFaceFromHdc().
+
+GetFontFileInfo() reports the font file of a drive path in NT form,
+\??\Z:\..., which is how win32u stores it (get_nt_path() in
+dlls/win32u/font.c). The system font collection is built from the
+registry's Fonts key, which holds DOS paths, Z:\... . A local font
+file's reference key contains its path, and
+IDWriteFontCollection::GetFontFromFontFace() compares keys byte for
+byte (is_same_fontfile()), so a face made from a GDI font never matched
+its own font in the system collection: DWRITE_E_NOFONT, for every font.
+
+JUCE 8 depends on that lookup. For a font family DirectWrite does not
+have (its default "Verdana", for one), it makes a GDI font, turns it
+into a face with CreateFontFaceFromHdc() and looks the face up in the
+system collection. The lookup failed, no typeface was kept, and with it
+went JUCE's DirectWrite factory, so the next piece of text built the
+system font set again. On RenkuOS that takes 180 to 280 ms, and the
+first paint of a JUCE 8 plug-in editor did not finish for minutes: the
+editor stayed black until it was opened again. Linux has the same
+mismatch, but builds the font set in about 50 ms.
+
+Checked with a probe that makes JUCE's calls (docs/probes/fontprobe.cpp
+in the port): GetFontFromFontFace() fails for Tahoma, Noto Sans and
+Arial on RenkuOS and on Linux (wine-staging 11.21), and succeeds when
+the face is made from the same file under its DOS path and GDI's write
+time.
+
+Not verified: which form Windows' GetFontFileInfo() returns (the gdi32
+test only opens the path). The change is local to DirectWrite and
+leaves win32u's paths alone; a path that is not \??\<drive>: is passed
+on as before.
+---
+ dlls/dwrite/gdiinterop.c | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/dwrite/gdiinterop.c b/dlls/dwrite/gdiinterop.c
+index e7574443..63082bc7 100644
+--- a/dlls/dwrite/gdiinterop.c
++++ b/dlls/dwrite/gdiinterop.c
+@@ -806,7 +806,16 @@ static HRESULT WINAPI gdiinterop_CreateFontFaceFromHdc(IDWriteGdiInterop1 *iface
+     }
+ 
+     if (*fileinfo->path)
+-        hr = IDWriteFactory7_CreateFontFileReference(interop->factory, fileinfo->path, &fileinfo->writetime, &file);
++    {
++        const WCHAR *path = fileinfo->path;
++
++        /* win32u reports a drive path in NT form (\??\Z:\...), while the system font collection
++         * holds the registry's DOS paths (Z:\...). A local file's reference key contains the
++         * path, so without this the face never matches its own font in the system collection
++         * (GetFontFromFontFace returns DWRITE_E_NOFONT). */
++        if (!wcsncmp(path, L"\\??\\", 4) && path[4] && path[5] == ':') path += 4;
++        hr = IDWriteFactory7_CreateFontFileReference(interop->factory, path, &fileinfo->writetime, &file);
++    }
+     else
+         hr = IDWriteFactory7_CreateCustomFontFileReference(interop->factory, &info.instance_id,
+                 sizeof(info.instance_id), &interop->IDWriteFontFileLoader_iface, &file);
+-- 
+2.47.3
+
+
+From c48c7f9b415bfc9d11de40bf12177fcdc03155bc Mon Sep 17 00:00:00 2001
+From: rations <ehqcar@proton.me>
+Date: Tue, 24 Nov 2026 21:08:04 +1000
+Subject: [PATCH 33/35] winevulkan: Add VK_RENKU_surface, unexposed.
+
+The RenkuOS surface extension, which the Vulkan headers, loader and
+Mesa built for RenkuOS provide: vkCreateSurfaceRENKU() makes a surface
+for a BView. winerenku.drv maps VK_KHR_win32_surface to it, as
+winemac.drv does with VK_EXT_metal_surface, so win32u needs the host
+command in its instance table and the extension in its lists.
+
+Khronos has registered the extension's number, 735 (Vulkan-Docs #2859,
+merged 2026-11-25), but not published its interface yet: its entry
+there is supported="disabled". Wine's pinned vk.xml (1.4.363) predates
+even that, so make_vulkan reads the extension from winevk.xml, with the
+same definition as the RenkuOS Vulkan-Headers 1.4.369 REVISION 3
+(sType 1000734000). It is unexposed, like the other platforms'
+surfaces: Windows programs do not see it.
+
+A later vk.xml with Khronos' disabled entry does not conflict: make_vulkan
+run on 1.4.363's vk.xml with that entry and the RENKU tag added gives
+the committed files unchanged. Once Khronos publishes the interface,
+the winevk.xml addition is to be dropped.
+
+Generated with make_vulkan from Vulkan-Docs v1.4.363's vk.xml and
+video.xml; without the winevk.xml addition the same run reproduces the
+committed files exactly, so the generated diff is the extension alone
+(include/wine/vulkan.h, 23 lines).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ dlls/winevulkan/make_vulkan |  2 ++
+ dlls/winevulkan/winevk.xml  | 38 +++++++++++++++++++++++++++++++++++++
+ include/wine/vulkan.h       | 23 +++++++++++++++++++++-
+ 3 files changed, 62 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/winevulkan/make_vulkan b/dlls/winevulkan/make_vulkan
+index 71a921ae..bd800340 100755
+--- a/dlls/winevulkan/make_vulkan
++++ b/dlls/winevulkan/make_vulkan
+@@ -137,11 +137,13 @@ UNEXPOSED_EXTENSIONS = {
+     "VK_KHR_wayland_surface",
+     "VK_KHR_xlib_surface",
+     "VK_MVK_macos_surface",
++    "VK_RENKU_surface",
+ }
+ 
+ UNEXPOSED_PLATFORMS = {
+     "macos",
+     "metal",
++    "renku",
+     "wayland",
+     "xlib",
+ }
+diff --git a/dlls/winevulkan/winevk.xml b/dlls/winevulkan/winevk.xml
+index 58421b06..1917ea7a 100644
+--- a/dlls/winevulkan/winevk.xml
++++ b/dlls/winevulkan/winevk.xml
+@@ -7,5 +7,43 @@
+             <member><type>void</type>* <name>lpSecurityDescriptor</name></member>
+             <member><type>BOOL</type> <name>bInheritHandle</name></member>
+         </type>
++        <!-- VK_RENKU_surface, the RenkuOS surface winerenku.drv presents through. Khronos has
++             registered its number (735) but not published its interface yet (Vulkan-Docs
++             #2859, supported="disabled"), so it is defined here as the Vulkan headers and loader
++             built for RenkuOS define it. -->
++        <type category="basetype">#ifdef __cplusplus
++class BView;
++#else
++typedef struct BView <name>BView</name>;
++#endif</type>
++        <type category="bitmask">typedef <type>VkFlags</type> <name>VkSurfaceCreateFlagsRENKU</name>;</type>
++        <type category="struct" name="VkSurfaceCreateInfoRENKU">
++            <member values="VK_STRUCTURE_TYPE_SURFACE_CREATE_INFO_RENKU"><type>VkStructureType</type> <name>sType</name></member>
++            <member optional="true">const <type>void</type>*                                    <name>pNext</name></member>
++            <member optional="true"><type>VkSurfaceCreateFlagsRENKU</type> <name>flags</name></member>
++            <member noautovalidity="true"><type>BView</type>*             <name>pView</name></member>
++        </type>
+     </types>
++    <commands>
++        <command successcodes="VK_SUCCESS" errorcodes="VK_ERROR_OUT_OF_HOST_MEMORY,VK_ERROR_SURFACE_LOST_KHR,VK_ERROR_UNKNOWN,VK_ERROR_VALIDATION_FAILED">
++            <proto><type>VkResult</type> <name>vkCreateSurfaceRENKU</name></proto>
++            <param><type>VkInstance</type> <name>instance</name></param>
++            <param>const <type>VkSurfaceCreateInfoRENKU</type>* <name>pCreateInfo</name></param>
++            <param optional="true">const <type>VkAllocationCallbacks</type>* <name>pAllocator</name></param>
++            <param><type>VkSurfaceKHR</type>* <name>pSurface</name></param>
++        </command>
++    </commands>
++    <extensions>
++        <extension name="VK_RENKU_surface" number="735" type="instance" depends="VK_KHR_surface" platform="renku" author="RENKU" contact="Kevin Adams @KevinAdams05" supported="vulkan" nofeatures="true">
++            <require>
++                <enum value="1" name="VK_RENKU_SURFACE_SPEC_VERSION" />
++                <enum value="&quot;VK_RENKU_surface&quot;" name="VK_RENKU_SURFACE_EXTENSION_NAME" />
++                <enum offset="0" extends="VkStructureType" name="VK_STRUCTURE_TYPE_SURFACE_CREATE_INFO_RENKU" />
++                <type name="VkSurfaceCreateFlagsRENKU" />
++                <type name="VkSurfaceCreateInfoRENKU" />
++                <type name="BView" />
++                <command name="vkCreateSurfaceRENKU" />
++            </require>
++        </extension>
++    </extensions>
+ </registry>
+diff --git a/include/wine/vulkan.h b/include/wine/vulkan.h
+index 869356f8..1aab4c0e 100644
+--- a/include/wine/vulkan.h
++++ b/include/wine/vulkan.h
+@@ -49,6 +49,11 @@ typedef uint64_t VkDeviceSize;
+ typedef uint32_t VkSampleMask;
+ struct AHardwareBuffer;
+ struct ANativeWindow;
++#ifdef __cplusplus
++class BView;
++#else
++typedef struct BView BView;
++#endif
+ #ifdef __OBJC__
+ @class CAMetalLayer;
+ #else
+@@ -1092,6 +1097,8 @@ typedef void* VkRemoteAddressNV;
+ #define VK_QCOM_YCBCR_DEGAMMA_EXTENSION_NAME "VK_QCOM_ycbcr_degamma"
+ #define VK_QCOM_YCBCR_DEGAMMA_SPEC_VERSION 1
+ #define VK_QUEUE_FAMILY_EXTERNAL_KHR VK_QUEUE_FAMILY_EXTERNAL
++#define VK_RENKU_SURFACE_EXTENSION_NAME "VK_RENKU_surface"
++#define VK_RENKU_SURFACE_SPEC_VERSION 1
+ #define VK_SEC_PIPELINE_CACHE_INCREMENTAL_MODE_EXTENSION_NAME "VK_SEC_pipeline_cache_incremental_mode"
+ #define VK_SEC_PIPELINE_CACHE_INCREMENTAL_MODE_SPEC_VERSION 1
+ #define VK_SEC_THROTTLE_HINT_EXTENSION_NAME "VK_SEC_throttle_hint"
+@@ -1373,6 +1380,7 @@ typedef VkFlags VkShaderModuleCreateFlags;
+ typedef VkFlags VkSubgroupFeatureFlags;
+ typedef VkFlags VkSubmitFlags;
+ typedef VkSubmitFlags VkSubmitFlagsKHR;
++typedef VkFlags VkSurfaceCreateFlagsRENKU;
+ typedef VkFlags VkSwapchainCreateFlagsKHR;
+ typedef VkFlags VkTileShadingRenderPassFlagsQCOM;
+ typedef VkFlags VkToolPurposeFlags;
+@@ -7028,6 +7036,7 @@ typedef enum VkStructureType
+     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_ALLOCATION_ALIGNMENT_FEATURES_VALVE = 1000709000,
+     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_ALLOCATION_ALIGNMENT_PROPERTIES_VALVE = 1000709001,
+     VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_ALIGNMENT_ALLOCATE_INFO_VALVE = 1000709002,
++    VK_STRUCTURE_TYPE_SURFACE_CREATE_INFO_RENKU = 1000734000,
+     VK_STRUCTURE_TYPE_MAX_ENUM = 0x7fffffff,
+     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VARIABLE_POINTER_FEATURES = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VARIABLE_POINTERS_FEATURES,
+     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETER_FEATURES = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETERS_FEATURES,
+@@ -20159,6 +20168,14 @@ typedef struct VkSurfaceCapabilitiesPresentWait2KHR
+     VkBool32 presentWait2Supported;
+ } VkSurfaceCapabilitiesPresentWait2KHR;
+ 
++typedef struct VkSurfaceCreateInfoRENKU
++{
++    VkStructureType sType;
++    const void *pNext;
++    VkSurfaceCreateFlagsRENKU flags;
++    BView *pView;
++} VkSurfaceCreateInfoRENKU;
++
+ typedef struct VkSurfaceFormat2KHR
+ {
+     VkStructureType sType;
+@@ -21693,6 +21710,7 @@ typedef VkResult (VKAPI_PTR *PFN_vkCreateSemaphore)(VkDevice device, const VkSem
+ typedef VkResult (VKAPI_PTR *PFN_vkCreateShaderInstrumentationARM)(VkDevice device, const VkShaderInstrumentationCreateInfoARM *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkShaderInstrumentationARM *pInstrumentation);
+ typedef VkResult (VKAPI_PTR *PFN_vkCreateShaderModule)(VkDevice device, const VkShaderModuleCreateInfo *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkShaderModule *pShaderModule);
+ typedef VkResult (VKAPI_PTR *PFN_vkCreateShadersEXT)(VkDevice device, uint32_t createInfoCount, const VkShaderCreateInfoEXT *pCreateInfos, const VkAllocationCallbacks *pAllocator, VkShaderEXT *pShaders);
++typedef VkResult (VKAPI_PTR *PFN_vkCreateSurfaceRENKU)(VkInstance instance, const VkSurfaceCreateInfoRENKU *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkSurfaceKHR *pSurface);
+ typedef VkResult (VKAPI_PTR *PFN_vkCreateSwapchainKHR)(VkDevice device, const VkSwapchainCreateInfoKHR *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkSwapchainKHR *pSwapchain);
+ typedef VkResult (VKAPI_PTR *PFN_vkCreateTensorARM)(VkDevice device, const VkTensorCreateInfoARM *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkTensorARM *pTensor);
+ typedef VkResult (VKAPI_PTR *PFN_vkCreateTensorViewARM)(VkDevice device, const VkTensorViewCreateInfoARM *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkTensorViewARM *pView);
+@@ -22457,6 +22475,7 @@ VkResult VKAPI_CALL vkCreateSemaphore(VkDevice device, const VkSemaphoreCreateIn
+ VkResult VKAPI_CALL vkCreateShaderInstrumentationARM(VkDevice device, const VkShaderInstrumentationCreateInfoARM *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkShaderInstrumentationARM *pInstrumentation);
+ VkResult VKAPI_CALL vkCreateShaderModule(VkDevice device, const VkShaderModuleCreateInfo *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkShaderModule *pShaderModule);
+ VkResult VKAPI_CALL vkCreateShadersEXT(VkDevice device, uint32_t createInfoCount, const VkShaderCreateInfoEXT *pCreateInfos, const VkAllocationCallbacks *pAllocator, VkShaderEXT *pShaders);
++VkResult VKAPI_CALL vkCreateSurfaceRENKU(VkInstance instance, const VkSurfaceCreateInfoRENKU *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkSurfaceKHR *pSurface);
+ VkResult VKAPI_CALL vkCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateInfoKHR *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkSwapchainKHR *pSwapchain);
+ VkResult VKAPI_CALL vkCreateTensorARM(VkDevice device, const VkTensorCreateInfoARM *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkTensorARM *pTensor);
+ VkResult VKAPI_CALL vkCreateTensorViewARM(VkDevice device, const VkTensorViewCreateInfoARM *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkTensorViewARM *pView);
+@@ -23907,6 +23926,7 @@ VkResult VKAPI_CALL vkWriteSamplerDescriptorsEXT(VkDevice device, uint32_t sampl
+     USE_VK_FUNC(vkCreateHeadlessSurfaceEXT) \
+     USE_VK_FUNC(vkCreateMacOSSurfaceMVK) \
+     USE_VK_FUNC(vkCreateMetalSurfaceEXT) \
++    USE_VK_FUNC(vkCreateSurfaceRENKU) \
+     USE_VK_FUNC(vkCreateWaylandSurfaceKHR) \
+     USE_VK_FUNC(vkCreateWin32SurfaceKHR) \
+     USE_VK_FUNC(vkCreateXlibSurfaceKHR) \
+@@ -24009,6 +24029,7 @@ VkResult VKAPI_CALL vkWriteSamplerDescriptorsEXT(VkDevice device, uint32_t sampl
+     USE_VK_EXT(VK_EXT_metal_surface) \
+     USE_VK_EXT(VK_KHR_wayland_surface) \
+     USE_VK_EXT(VK_KHR_xlib_surface) \
+-    USE_VK_EXT(VK_MVK_macos_surface)
++    USE_VK_EXT(VK_MVK_macos_surface) \
++    USE_VK_EXT(VK_RENKU_surface)
+ 
+ #endif /* __WINE_VULKAN_H */
+-- 
+2.47.3
+
+
+From 54d7684e12f1736ffb2ff1b80b354d92840fdb7a Mon Sep 17 00:00:00 2001
+From: rations <ehqcar@proton.me>
+Date: Tue, 24 Nov 2026 21:43:57 +1000
+Subject: [PATCH 34/35] winerenku.drv: Vulkan surfaces through
+ VK_RENKU_surface.
+
+Vulkan programs had no surface in a window: the driver offered no
+Vulkan functions, so win32u fell back to headless surfaces and nothing
+reached the screen. The Vulkan loader and Mesa built for RenkuOS now
+provide VK_RENKU_surface, a surface for a BView; the driver maps
+VK_KHR_win32_surface to it, as winemac.drv does with
+VK_EXT_metal_surface (vulkan.c, after winemac.drv's).
+
+A Vulkan surface is made for one BView and keeps it until it is
+destroyed, while a window's BWindow comes and goes. So the client
+surface of a Vulkan surface has a view of its own for its whole life
+(be_vk_view in be_window.cpp), which is not owned by any window: it is
+attached to the top-level's BWindow as a child of its surface view, like
+an OpenGL layer, moved and resized there with the window's client area,
+and detached when the window has no BWindow (a hosted window), when the
+client area is empty, and when the window is destroyed. A BWindow that
+goes detaches its Vulkan views first (MSG_DESTROY, and its destructor),
+so Mesa never sees a freed view; BHandler::LockLooperWithTimeout checks
+that the looper is still valid (BLooper::_Lock), so a view moving
+between windows is safe for Mesa's presenting thread too. Out of a
+window, Mesa drops the frames. The view is reference counted between
+its owner and the window holding it, and deleted, detached, by whoever
+lets go last. Messages name a view by an id, never by its address: a
+window takes its reference by looking the id up among the live views,
+so a message that is never handled (the window quit first) holds
+nothing, and one that comes after the view has gone finds nothing; ids
+are never reused. Attaching, moving and detaching wait for the window's
+looper (up to a second), which never waits for a Win32 thread, so the
+view is in place before the next present; win32u calls the client
+surface functions with its surface lock held, so they never overlap.
+An attach that did not take (another window has not got to its detach
+yet, or the window did not answer in time) is not taken as done: win32u
+updates the client surface before every present, and the next update
+asks again.
+
+Unlike a layer, the view stays when something clips the client area:
+Mesa's frames cannot be read back for GDI, so the view then covers any
+Win32 window overlapping it. The view is black until the first frame,
+and again once the Vulkan surface is destroyed (Mesa takes its view
+bitmap off), until the window goes or a new surface takes it.
+
+Without vkCreateSurfaceRENKU in the loader, VulkanInit returns
+STATUS_NOT_IMPLEMENTED and Wine behaves as before. It needs the loader
+1.4.369 REVISION 3 and Mesa 26.3.1 REVISION 5 or later of the RenkuOS
+graphics ports, built with the registered extension number (735):
+the loader's REVISION 2 has the provisional structure type and refuses
+this create info (VK_ERROR_EXTENSION_NOT_PRESENT), so Vulkan windows
+then fail.
+
+Tested in the RenkuOS build VM and on bare metal (both hrev60072+1180,
+Mesa 26.3.1 REVISION 5, loader 1.4.369 REVISION 3, lavapipe), three
+runs each, 2026-11-26: in the VM from the build tree, on bare metal with
+the build tree's modules in a copy of the 11.22 REVISION 2 package:
+- docs/probes/vkwin32probe.c in the port: 50/50. A top-level window's
+  surface (extent, formats, FIFO, colours, orientation and placement on
+  the screen), FIFO pacing (60 presents in 0.985 s at 60 Hz), a surface
+  on a child window inside a GDI-painted parent, a resize
+  (VK_SUBOPTIMAL_KHR, a swapchain recreated with oldSwapchain), a
+  minimize and restore, and the window destroyed before its swapchain
+  (VK_ERROR_OUT_OF_DATE_KHR, no crash).
+- wined3d on Vulkan (WINE_D3D_CONFIG=renderer=vulkan), d3dprobe: 8/8,
+  surfaces made here and presented.
+- Wine's d3d12 (vkd3d), docs/probes/d3d12probe.cpp: 15/15.
+- vkd3d-proton 3.1, d3d12probe: 15/15.
+- DXVK 3.1.1 with DXVK's commit 84383189 (below), d3dprobe: 8/8.
+- glprobe 29/29 and d3dprobe 8/8 on OpenGL, unchanged.
+
+DXVK 3.1.1 itself fails d3dprobe's two screen checks (6/8): a back
+buffer only cleared (ClearRenderTargetView, or a D3D9 Clear) and then
+presented shows as never cleared, while one written with
+UpdateSubresource is right. That is DXVK's bug, in 3.0 to 3.1.1 on any
+driver: DxvkContext::prepareSharedImages() flushed the deferred clears
+only of shared images in a non-default layout, which a back buffer only
+cleared is not, so its clear was still pending when the frame went to
+presentation. Fixed upstream by 84383189 ("[dxvk] Fix clearing shared
+images", issue #5919, 2026-09-22), in no release yet.
+
+Not verified: DPI scaling (the view is placed in unscaled coordinates),
+hosted windows (no Vulkan output), several Vulkan surfaces on one
+window, a GPU driver (there is none on RenkuOS yet), and the retried
+attach and the dropped message (they need a window's looper stuck for
+a second; no probe makes one).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ dlls/winerenku.drv/Makefile.in   |   1 +
+ dlls/winerenku.drv/be_window.cpp | 259 ++++++++++++++++++++++++++++++-
+ dlls/winerenku.drv/opengl.c      | 117 +++++++++++++-
+ dlls/winerenku.drv/renku.h       |   6 +
+ dlls/winerenku.drv/renku_be.h    |  33 +++-
+ dlls/winerenku.drv/renku_main.c  |   1 +
+ dlls/winerenku.drv/vulkan.c      | 121 +++++++++++++++
+ dlls/winerenku.drv/window.c      |  13 ++
+ 8 files changed, 545 insertions(+), 6 deletions(-)
+ create mode 100644 dlls/winerenku.drv/vulkan.c
+
+diff --git a/dlls/winerenku.drv/Makefile.in b/dlls/winerenku.drv/Makefile.in
+index e4dae64b..742624c1 100644
+--- a/dlls/winerenku.drv/Makefile.in
++++ b/dlls/winerenku.drv/Makefile.in
+@@ -20,4 +20,5 @@ SOURCES = \
+ 	opengl.c \
+ 	renku_main.c \
+ 	surface.c \
++	vulkan.c \
+ 	window.c
+diff --git a/dlls/winerenku.drv/be_window.cpp b/dlls/winerenku.drv/be_window.cpp
+index adc01a7e..f2565ad8 100644
+--- a/dlls/winerenku.drv/be_window.cpp
++++ b/dlls/winerenku.drv/be_window.cpp
+@@ -34,6 +34,7 @@
+ 
+ #include <map>
+ #include <math.h>
++#include <pthread.h>
+ 
+ /* Win32 threads never lock a BWindow: they post a message to it through a BMessenger, which
+  * stays safe to use after the window has gone (the send just fails). Every change below is
+@@ -59,6 +60,21 @@ struct be_layer
+     int32 id;
+ };
+ 
++/* A Vulkan view lives as long as its BView: the handle's owner holds one reference, and the
++ * window the view is in holds another. Whoever drops the last deletes the view, which is
++ * detached by then. Messages name a view by its id, never by its address: a window takes its
++ * reference by looking the id up (vk_view_get), so a message that is never handled holds
++ * nothing, and one for a view that has gone finds nothing. Ids are never reused. */
++struct be_vk_view
++{
++    BView *view;
++    int32 id;
++    int32 refs;          /* changed only with vk_views_mutex held */
++    int32 attached;      /* 1 while a window holds it; set and cleared on that window's looper */
++    BMessenger window;   /* the window it was last sent to, for the owner only */
++    bool confirmed;      /* that window said it holds it, for the owner only */
++};
++
+ namespace {
+ 
+ enum
+@@ -77,10 +93,21 @@ enum
+     MSG_LAYER_FRAME = 'rLFr',
+     MSG_LAYER_BITMAP = 'rLBm',
+     MSG_LAYER_DELETE = 'rLDl',
++    MSG_VK_ATTACH   = 'rVAt',
++    MSG_VK_FRAME    = 'rVFr',
++    MSG_VK_DETACH   = 'rVDt',
+ };
+ 
++/* How long a Win32 thread waits for a window's looper to answer: only against a looper that
++ * is gone or stuck, since loopers never wait for Win32 threads. */
++const bigtime_t kReplyTimeout = 1000000;
++
+ int32 next_layer_id;
+ 
++pthread_mutex_t vk_views_mutex = PTHREAD_MUTEX_INITIALIZER;
++std::map<int32, struct be_vk_view *> vk_views;  /* the live ones, by id */
++int32 next_vk_view_id;
++
+ /* Win32 rectangles exclude right and bottom, BRect includes them. */
+ BRect to_brect(const struct be_rect *r)
+ {
+@@ -126,6 +153,36 @@ void bitmap_release(struct be_bitmap *bitmap)
+     }
+ }
+ 
++/* The live view with this id, with a reference for the caller, or NULL. */
++struct be_vk_view *vk_view_get(int32 id)
++{
++    struct be_vk_view *view = NULL;
++
++    pthread_mutex_lock(&vk_views_mutex);
++    auto it = vk_views.find(id);
++    if (it != vk_views.end())
++    {
++        view = it->second;
++        view->refs++;
++    }
++    pthread_mutex_unlock(&vk_views_mutex);
++    return view;
++}
++
++void vk_view_release(struct be_vk_view *view)
++{
++    bool last;
++
++    pthread_mutex_lock(&vk_views_mutex);
++    if ((last = !--view->refs)) vk_views.erase(view->id);
++    pthread_mutex_unlock(&vk_views_mutex);
++    if (last)
++    {
++        delete view->view;
++        delete view;
++    }
++}
++
+ /* A view that draws one bitmap (or nothing) with its top-left pixel at an origin, and
+  * passes the mouse to Wine. Owns a reference to the bitmap. */
+ class RenkuBitmapView : public BView
+@@ -153,6 +210,12 @@ public:
+         Invalidate();
+     }
+ 
++    /* The window whose events it passes on. */
++    void SetCookie(uint64 cookie)
++    {
++        fCookie = cookie;
++    }
++
+     void Draw(BRect update) override
+     {
+         BRegion rest(update);
+@@ -271,6 +334,24 @@ public:
+     }
+ };
+ 
++/* A Vulkan view (be_vk_view). Mesa makes each frame its view bitmap, which app_server draws
++ * by itself, so the view draws nothing; until the first frame, and once the Vulkan surface is
++ * gone, it shows its view colour. It takes the mouse like a layer. */
++class RenkuVulkanView : public RenkuBitmapView
++{
++public:
++    RenkuVulkanView()
++        : RenkuBitmapView(BRect(0, 0, 0, 0), "wine-vulkan", B_FOLLOW_NONE, 0)
++    {
++        SetViewColor(0, 0, 0);
++        SetLowColor(0, 0, 0);
++    }
++
++    void Draw(BRect update) override
++    {
++    }
++};
++
+ class RenkuWindow : public BWindow
+ {
+ public:
+@@ -286,6 +367,13 @@ public:
+         fView->MakeFocus(true);
+     }
+ 
++    /* On the looper, locked (BLooper::Quit). MSG_DESTROY has detached the Vulkan views
++     * already; this covers any other way out, since ~BWindow deletes the views still in it. */
++    ~RenkuWindow() override
++    {
++        DetachVkViews();
++    }
++
+     /* The close button. Closing is the program's decision: Wine gets SC_CLOSE, as from a
+      * Windows title bar, and the BWindow goes when Wine destroys the window. */
+     bool QuitRequested() override
+@@ -475,11 +563,74 @@ public:
+             delete layer;
+             return;
+         }
++        case MSG_VK_ATTACH:
++        {
++            struct be_vk_view *view;
++            BMessage reply(B_REPLY);
++            BRect frame;
++            int32 id;
++            bool ok = false;
++            if (msg->FindInt32("view", &id) != B_OK || msg->FindRect("frame", &frame) != B_OK) break;
++            auto it = fVkViews.find(id);
++            if (it != fVkViews.end())
++            {
++                it->second->view->MoveTo(frame.LeftTop());
++                it->second->view->ResizeTo(frame.Width(), frame.Height());
++                ok = true;
++            }
++            /* The window keeps the reference vk_view_get takes while it holds the view; not
++             * while another window holds it, whose looper has not got to the detach yet. */
++            else if ((view = vk_view_get(id)))
++            {
++                if (atomic_test_and_set(&view->attached, 1, 0) == 0)
++                {
++                    ((RenkuVulkanView *)view->view)->SetCookie(fCookie);
++                    view->view->MoveTo(frame.LeftTop());
++                    view->view->ResizeTo(frame.Width(), frame.Height());
++                    fView->AddChild(view->view);
++                    fVkViews[id] = view;
++                    ok = true;
++                }
++                else vk_view_release(view);
++            }
++            reply.AddBool("ok", ok);
++            msg->SendReply(&reply);
++            return;
++        }
++        case MSG_VK_FRAME:
++        {
++            BMessage reply(B_REPLY);
++            BRect frame;
++            int32 id;
++            if (msg->FindInt32("view", &id) != B_OK || msg->FindRect("frame", &frame) != B_OK) break;
++            auto it = fVkViews.find(id);
++            if (it != fVkViews.end())
++            {
++                it->second->view->MoveTo(frame.LeftTop());
++                it->second->view->ResizeTo(frame.Width(), frame.Height());
++            }
++            reply.AddBool("ok", it != fVkViews.end());
++            msg->SendReply(&reply);
++            return;
++        }
++        case MSG_VK_DETACH:
++        {
++            BMessage reply(B_REPLY);
++            int32 id;
++            if (msg->FindInt32("view", &id) != B_OK) break;
++            auto it = fVkViews.find(id);
++            if (it != fVkViews.end()) DetachVkView(it->second);
++            msg->SendReply(&reply);
++            return;
++        }
+         case MSG_DESTROY:
+             /* On the looper thread, with the window locked: Quit() deletes the window, and
+              * the view's destructor drops its bitmap. Wine posts nothing after this. The
+-             * window may go while active, so it counts itself out of the active ones. */
++             * window may go while active, so it counts itself out of the active ones. The
++             * Vulkan views are not the window's to delete; a Vulkan surface may still be on
++             * one, and Mesa drops its frames once it is out of the window. */
+             WindowActivated(false);
++            DetachVkViews();
+             Quit();
+             return;
+         }
+@@ -493,6 +644,20 @@ private:
+         return it == fLayers.end() ? NULL : it->second;
+     }
+ 
++    /* Locked. Drops the window's reference, which may be the last. */
++    void DetachVkView(struct be_vk_view *view)
++    {
++        view->view->RemoveSelf();
++        fVkViews.erase(view->id);
++        atomic_set(&view->attached, 0);
++        vk_view_release(view);
++    }
++
++    void DetachVkViews()
++    {
++        while (!fVkViews.empty()) DetachVkView(fVkViews.begin()->second);
++    }
++
+     void FrameChanged()
+     {
+         struct be_event event = {};
+@@ -503,6 +668,7 @@ private:
+ 
+     RenkuView *fView;
+     std::map<int32, RenkuLayerView *> fLayers;  /* deleted with fView, their parent */
++    std::map<int32, struct be_vk_view *> fVkViews;  /* children of fView, never deleted with it */
+     uint64 fCookie;
+     bool fActive;
+     bool fFramePending;  /* a BE_EVENT_FRAME is queued and Wine has not asked yet */
+@@ -712,3 +878,94 @@ extern "C" void be_layer_destroy(struct be_layer *layer)
+     layer->messenger.SendMessage(&msg);
+     delete layer;
+ }
++
++extern "C" struct be_vk_view *be_vk_view_create(void)
++{
++    struct be_vk_view *view;
++
++    /* A BView takes its font from the BApplication's. */
++    if (be_app_start()) return NULL;
++    view = new struct be_vk_view;
++    view->view = new RenkuVulkanView();
++    view->refs = 1;
++    view->attached = 0;
++    view->confirmed = false;
++    pthread_mutex_lock(&vk_views_mutex);
++    view->id = ++next_vk_view_id;
++    vk_views[view->id] = view;
++    pthread_mutex_unlock(&vk_views_mutex);
++    return view;
++}
++
++extern "C" void *be_vk_view_native(struct be_vk_view *view)
++{
++    return view->view;
++}
++
++extern "C" void be_vk_view_detach(struct be_vk_view *view)
++{
++    BMessage msg(MSG_VK_DETACH), reply;
++
++    /* A window that has gone detached it when it went. */
++    if (view->window.IsValid())
++    {
++        msg.AddInt32("view", view->id);
++        view->window.SendMessage(&msg, &reply, B_INFINITE_TIMEOUT, kReplyTimeout);
++    }
++    view->window = BMessenger();
++    view->confirmed = false;
++}
++
++/* Asks the window it was sent to last to move it; false if that window does not hold it. */
++static bool vk_view_send_frame(struct be_vk_view *view, const struct be_rect *frame)
++{
++    BMessage msg(MSG_VK_FRAME), reply;
++
++    msg.AddInt32("view", view->id);
++    msg.AddRect("frame", to_brect(frame));
++    if (view->window.SendMessage(&msg, &reply, B_INFINITE_TIMEOUT, kReplyTimeout) != B_OK) return false;
++    return reply.what == B_REPLY && reply.GetBool("ok", false);
++}
++
++extern "C" int be_vk_view_attach(struct be_vk_view *view, struct be_window *window, const struct be_rect *frame)
++{
++    BMessage msg(MSG_VK_ATTACH), reply;
++    status_t status;
++
++    if (!window) return -1;
++    if (view->window.IsValid() && view->window == window->messenger)
++    {
++        if (view->confirmed && vk_view_send_frame(view, frame)) return 0;
++        /* Not known to be there yet (an attach that timed out), or no longer: ask again. */
++    }
++    else be_vk_view_detach(view);
++
++    msg.AddInt32("view", view->id);
++    msg.AddRect("frame", to_brect(frame));
++    status = window->messenger.SendMessage(&msg, &reply, B_INFINITE_TIMEOUT, kReplyTimeout);
++    if (status == B_OK && reply.what == B_REPLY && reply.GetBool("ok", false))
++    {
++        view->window = window->messenger;
++        view->confirmed = true;
++        return 0;
++    }
++    /* Timed out, the window may still take the view: a detach goes there. Refused, or not
++     * delivered: it is in no window, and the caller asks again. */
++    view->window = status == B_TIMED_OUT ? window->messenger : BMessenger();
++    view->confirmed = false;
++    return -1;
++}
++
++extern "C" int be_vk_view_set_frame(struct be_vk_view *view, const struct be_rect *frame)
++{
++    if (view->confirmed && view->window.IsValid() && vk_view_send_frame(view, frame)) return 0;
++    view->confirmed = false;
++    return -1;
++}
++
++extern "C" void be_vk_view_destroy(struct be_vk_view *view)
++{
++    if (!view) return;
++    be_vk_view_detach(view);
++    vk_view_release(view);
++}
+diff --git a/dlls/winerenku.drv/opengl.c b/dlls/winerenku.drv/opengl.c
+index 53367b59..e838d147 100644
+--- a/dlls/winerenku.drv/opengl.c
++++ b/dlls/winerenku.drv/opengl.c
+@@ -61,6 +61,8 @@ WINE_DEFAULT_DEBUG_CHANNEL(renkudrv);
+  *   the screen with that surface's next flush: when a thread of the process waits for
+  *   messages, or 50 ms into continuous drawing (FLUSH_PERIOD, dlls/win32u/dibdrv/dc.c).
+  *
++ * A Vulkan surface's client surface works differently: see update_vulkan_view below.
++ *
+  * win32u calls every function here with its client surface lock held (dlls/win32u/window.c),
+  * so they never run at the same time for one surface. bits is set only during a present. */
+ #define LAYER_BITMAPS 3
+@@ -76,6 +78,10 @@ struct renku_client_surface
+     const void           *bits;     /* top row first, B, G, R, A per pixel */
+     int                   stride;   /* bytes a row of bits */
+     int                   width, height;
++    struct be_vk_view    *vk_view;  /* a Vulkan surface's view, for the client surface's life */
++    struct be_window     *vk_window; /* the BWindow it was put in last, referenced */
++    struct be_rect        vk_frame; /* where in it */
++    BOOL                  vk_failed; /* the last attach failed, and was reported */
+ };
+ 
+ static struct renku_client_surface *impl_from_client_surface(struct client_surface *client)
+@@ -143,24 +149,117 @@ static struct be_window *layer_window_for(struct client_surface *client)
+     return window;
+ }
+ 
++/* A Vulkan surface (VK_RENKU_surface) is made for one BView and keeps it until it is
++ * destroyed, so the client surface of a Vulkan surface has a view of its own for its whole
++ * life (be_vk_view), and moves it with its window: into the top-level's BWindow, shown or not,
++ * at the window's client area, and out again when there is no BWindow (a hosted window) or the
++ * client area is empty. Mesa presents to that view; out of a window, it drops the frames.
++ *
++ * Unlike a layer, the view stays when something clips the client area, since Mesa's frames
++ * cannot be read back for GDI: it then covers whatever Win32 window overlaps it. It is never
++ * offscreen, and present() has nothing to do. Not handled yet: DPI scaling.
++ *
++ * win32u updates the client surface before every present, so a view its window did not take
++ * (another window still held it, or the window did not answer in time) is asked for again at
++ * the next present. */
++static void release_vulkan_view(struct renku_client_surface *surface)
++{
++    be_vk_view_detach(surface->vk_view);
++    if (surface->vk_window) be_window_release(surface->vk_window);
++    surface->vk_window = NULL;
++}
++
++static void update_vulkan_view(struct renku_client_surface *surface)
++{
++    struct client_surface *client = &surface->client;
++    struct be_window *window = NULL;
++    struct be_rect frame;
++
++    InterlockedExchange(&client->offscreen, FALSE);
++
++    /* virtual_rect is relative to the top-level's visible rect, which is the BWindow's frame. */
++    frame.left = client->virtual_rect.left;
++    frame.top = client->virtual_rect.top;
++    frame.right = client->virtual_rect.right;
++    frame.bottom = client->virtual_rect.bottom;
++    if (!IsRectEmpty(&client->virtual_rect)) window = renku_window_get_any(client->toplevel);
++
++    if (window && window == surface->vk_window)
++    {
++        be_window_release(window);  /* the surface holds one already */
++        if (!memcmp(&frame, &surface->vk_frame, sizeof(frame))) return;
++        TRACE("%s: Vulkan view at %s\n", debugstr_client_surface(client), wine_dbgstr_rect(&client->virtual_rect));
++        if (!be_vk_view_set_frame(surface->vk_view, &frame))
++        {
++            surface->vk_frame = frame;
++            return;
++        }
++        /* The window no longer holds it: attach it again. */
++        window = surface->vk_window;
++        surface->vk_window = NULL;
++    }
++    else if (!window)
++    {
++        if (surface->vk_window) TRACE("%s: Vulkan view out of a window\n", debugstr_client_surface(client));
++        release_vulkan_view(surface);
++        return;
++    }
++    else if (surface->vk_window)
++    {
++        be_window_release(surface->vk_window);
++        surface->vk_window = NULL;
++    }
++
++    if (be_vk_view_attach(surface->vk_view, window, &frame))
++    {
++        if (!surface->vk_failed)
++            WARN("%s: the Vulkan view is not in its window yet, frames are dropped\n", debugstr_client_surface(client));
++        surface->vk_failed = TRUE;
++        be_window_release(window);
++        return;
++    }
++    TRACE("%s: Vulkan view at %s\n", debugstr_client_surface(client), wine_dbgstr_rect(&client->virtual_rect));
++    surface->vk_failed = FALSE;
++    surface->vk_window = window;
++    surface->vk_frame = frame;
++}
++
+ static void renku_client_surface_destroy(struct client_surface *client)
+ {
++    struct renku_client_surface *surface = impl_from_client_surface(client);
++
+     TRACE("%s\n", debugstr_client_surface(client));
+-    release_layer(impl_from_client_surface(client));
++    release_layer(surface);
++    if (surface->vk_view)
++    {
++        release_vulkan_view(surface);
++        be_vk_view_destroy(surface->vk_view);
++    }
+ }
+ 
++/* The window is destroyed. A Vulkan surface may still be on the view, which stays until then. */
+ static void renku_client_surface_detach(struct client_surface *client)
+ {
++    struct renku_client_surface *surface = impl_from_client_surface(client);
++
+     TRACE("%s\n", debugstr_client_surface(client));
+-    release_layer(impl_from_client_surface(client));
++    release_layer(surface);
++    if (surface->vk_view) release_vulkan_view(surface);
+ }
+ 
+ static void renku_client_surface_update(struct client_surface *client)
+ {
+     struct renku_client_surface *surface = impl_from_client_surface(client);
+-    struct be_window *window = layer_window_for(client);
++    struct be_window *window;
+     struct be_rect frame;
+ 
++    if (surface->vk_view)
++    {
++        update_vulkan_view(surface);
++        return;
++    }
++    window = layer_window_for(client);
++
+     if (window != surface->window)
+     {
+         TRACE("%s: %s\n", debugstr_client_surface(client), window ? "layer" : "offscreen");
+@@ -297,6 +396,18 @@ struct client_surface *RENKU_CreateClientSurface(HWND hwnd, int format, BOOL raw
+     return &surface->client;
+ }
+ 
++/* The BView for a Vulkan surface on this client surface (vulkan.c), made the first time. win32u
++ * puts the client surface to use right after, and its first update puts the view in its window. */
++void *renku_client_surface_vulkan_view(struct client_surface *client)
++{
++    struct renku_client_surface *surface;
++
++    if (client->funcs != &renku_client_surface_funcs) return NULL;
++    surface = impl_from_client_surface(client);
++    if (!surface->vk_view && !(surface->vk_view = be_vk_view_create())) return NULL;
++    return be_vk_view_native(surface->vk_view);
++}
++
+ #ifdef SONAME_LIBEGL
+ 
+ static const struct egl_platform *egl;
+diff --git a/dlls/winerenku.drv/renku.h b/dlls/winerenku.drv/renku.h
+index 4ce80765..a3e83aa2 100644
+--- a/dlls/winerenku.drv/renku.h
++++ b/dlls/winerenku.drv/renku.h
+@@ -72,6 +72,7 @@ extern BOOL RENKU_WindowPosChanging(HWND hwnd, UINT swp_flags, BOOL shaped,
+ 
+ extern void RENKU_ActivateWindow(HWND hwnd, HWND previous);
+ extern struct be_window *renku_window_get(HWND hwnd);
++extern struct be_window *renku_window_get_any(HWND hwnd);
+ extern LRESULT RENKU_WindowMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+ 
+ /* event.c */
+@@ -85,9 +86,14 @@ extern BOOL renku_keyboard_has_altgr(void);
+ 
+ /* opengl.c */
+ extern struct client_surface *RENKU_CreateClientSurface(HWND hwnd, int format, BOOL raw);
++extern void *renku_client_surface_vulkan_view(struct client_surface *client);
+ extern UINT RENKU_OpenGLInit(UINT version, const struct opengl_funcs *opengl_funcs,
+                              const struct opengl_driver_funcs **driver_funcs);
+ 
++/* vulkan.c */
++extern UINT RENKU_VulkanInit(UINT version, void *vulkan_handle,
++                             const struct vulkan_driver_funcs **driver_funcs);
++
+ /* surface.c */
+ extern struct window_surface *renku_surface_create(HWND hwnd, struct be_window *window,
+                                                    const RECT *rect);
+diff --git a/dlls/winerenku.drv/renku_be.h b/dlls/winerenku.drv/renku_be.h
+index ba7c4ac6..d1743bb3 100644
+--- a/dlls/winerenku.drv/renku_be.h
++++ b/dlls/winerenku.drv/renku_be.h
+@@ -25,8 +25,9 @@
+  * Threading rules (see the commit message of the driver patch for the evidence):
+  *   - every function here may be called from any Win32 thread;
+  *   - none of them waits for a Be looper thread, except be_app_start() and be_screen_*(),
+- *     which wait for the BApplication and app_server, never for a Win32 thread, and
+- *     be_event_wait(), which waits for the next event;
++ *     which wait for the BApplication and app_server, never for a Win32 thread,
++ *     be_window_get_frame() and be_vk_view_*(), which wait for a window's looper, never for
++ *     a Win32 thread either, and be_event_wait(), which waits for the next event;
+  *   - Be threads never call into Wine. What Wine has to hear about (input, activation,
+  *     close requests) they put in the event queue, which one Wine thread drains. */
+ 
+@@ -124,6 +125,34 @@ void be_layer_set_bitmap(struct be_layer *layer, struct be_bitmap *bitmap);
+ /* Removes the layer and frees the handle. */
+ void be_layer_destroy(struct be_layer *layer);
+ 
++/* A Vulkan view: the BView a Vulkan surface (VK_RENKU_surface) presents to, for the surface's
++ * whole life. Mesa locks its window and gives it each frame as its view bitmap. Unlike a layer
++ * it is not owned by a window: it is attached to one (as a child of the surface view, like a
++ * layer), moved to another, or detached, and a window that goes detaches it first, so the
++ * BView outlives every window it was in. A detached view drops Mesa's frames. Black until the
++ * first frame.
++ *
++ * Attaching, moving and detaching wait for the window's looper (up to a second), so that the
++ * view is where the caller put it when they return, before the next present. Calls on one view
++ * must not overlap. Messages name the view by an id, so one that is never handled, or comes
++ * after the view has gone, does no harm. */
++struct be_vk_view;
++struct be_vk_view *be_vk_view_create(void);
++/* The BView * for VkSurfaceCreateInfoRENKU.pView. */
++void *be_vk_view_native(struct be_vk_view *view);
++/* Puts it in window, at frame (window coordinates), detaching it from any other window first.
++ * Its mouse events carry the window's cookie. Returns 0 if it is in window now; otherwise
++ * (another window still holds it, or the window did not answer in time) it is to be asked
++ * again later. */
++int be_vk_view_attach(struct be_vk_view *view, struct be_window *window, const struct be_rect *frame);
++/* Moves or resizes it in the window it was attached to. Returns 0 if it is there; otherwise
++ * it is to be attached again. */
++int be_vk_view_set_frame(struct be_vk_view *view, const struct be_rect *frame);
++void be_vk_view_detach(struct be_vk_view *view);
++/* Detaches it and frees the handle; the BView goes once no window holds it. Only after the
++ * Vulkan surface on it has been destroyed. */
++void be_vk_view_destroy(struct be_vk_view *view);
++
+ /* The native window of an OpenGL window surface: what Mesa's EGL driver for RenkuOS takes as
+  * eglCreateWindowSurface's native window (a BitmapHook). Mesa asks it the surface's size and
+  * hands it every frame. */
+diff --git a/dlls/winerenku.drv/renku_main.c b/dlls/winerenku.drv/renku_main.c
+index 8b95ac2c..add9f57f 100644
+--- a/dlls/winerenku.drv/renku_main.c
++++ b/dlls/winerenku.drv/renku_main.c
+@@ -64,6 +64,7 @@ static const struct user_driver_funcs renku_funcs =
+     .pReleaseKbdTables = RENKU_ReleaseKbdTables,
+     .pSetWindowText = RENKU_SetWindowText,
+     .pUpdateDisplayDevices = RENKU_UpdateDisplayDevices,
++    .pVulkanInit = RENKU_VulkanInit,
+     .pWindowMessage = RENKU_WindowMessage,
+     .pWindowPosChanged = RENKU_WindowPosChanged,
+     .pWindowPosChanging = RENKU_WindowPosChanging,
+diff --git a/dlls/winerenku.drv/vulkan.c b/dlls/winerenku.drv/vulkan.c
+new file mode 100644
+index 00000000..6b406976
+--- /dev/null
++++ b/dlls/winerenku.drv/vulkan.c
+@@ -0,0 +1,121 @@
++/*
++ * RenkuOS driver: Vulkan surfaces (VK_RENKU_surface)
++ *
++ * Copyright 2017 Roderick Colenbrander
++ * Copyright 2018 Andrew Eikum for CodeWeavers
++ * Copyright 2026 rations
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++/* win32u does almost everything (dlls/win32u/vulkan.c): it wraps the instance, maps
++ * VK_KHR_win32_surface to the host's surface extension, and keeps swapchains to the window's
++ * size. The driver makes the host surface, for the BView its client surface keeps for it
++ * (opengl.c, update_vulkan_view), with VK_RENKU_surface, which the Vulkan loader and Mesa
++ * built for RenkuOS provide. This follows winemac.drv's vulkan.c.
++ *
++ * Without VK_RENKU_surface in the loader, the driver offers no Vulkan functions, and win32u
++ * falls back to its own headless surfaces, as before. */
++
++#if 0
++#pragma makedep unix
++#endif
++
++#include "config.h"
++
++#include <dlfcn.h>
++
++#include "renku.h"
++#include "wine/debug.h"
++#include "wine/vulkan.h"
++#include "wine/vulkan_driver.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(vulkan);
++
++static VkResult renku_vulkan_surface_create(struct client_surface *client, const struct vulkan_instance *instance,
++                                            VkSurfaceKHR *handle)
++{
++    VkSurfaceCreateInfoRENKU create_info_host;
++    VkResult res;
++
++    TRACE("%s %p %p\n", debugstr_client_surface(client), instance, handle);
++
++    create_info_host.sType = VK_STRUCTURE_TYPE_SURFACE_CREATE_INFO_RENKU;
++    create_info_host.pNext = NULL;
++    create_info_host.flags = 0; /* reserved */
++    if (!(create_info_host.pView = renku_client_surface_vulkan_view(client)))
++        return VK_ERROR_OUT_OF_HOST_MEMORY;
++
++    if ((res = instance->p_vkCreateSurfaceRENKU(instance->host.instance, &create_info_host, NULL /* allocator */, handle)))
++        return res;
++
++    TRACE("Created surface=0x%s\n", wine_dbgstr_longlong(*handle));
++    return VK_SUCCESS;
++}
++
++/* Mesa's RenkuOS back end presents from every queue family (wsi_common_renku.cpp). */
++static VkBool32 renku_get_physical_device_presentation_support(struct vulkan_physical_device *physical_device,
++                                                               uint32_t index)
++{
++    TRACE("%p %u\n", physical_device, index);
++
++    return VK_TRUE;
++}
++
++static void renku_map_instance_extensions(struct vulkan_instance_extensions *extensions)
++{
++    if (extensions->has_VK_KHR_win32_surface) extensions->has_VK_RENKU_surface = 1;
++    if (extensions->has_VK_RENKU_surface) extensions->has_VK_KHR_win32_surface = 1;
++}
++
++/* As win32u's own null driver does. */
++static void renku_map_device_extensions(struct vulkan_device_extensions *extensions)
++{
++    if (extensions->has_VK_KHR_external_memory_win32) extensions->has_VK_KHR_external_memory_fd = 1;
++    if (extensions->has_VK_KHR_external_memory_fd) extensions->has_VK_KHR_external_memory_win32 = 1;
++    if (extensions->has_VK_KHR_external_semaphore_win32) extensions->has_VK_KHR_external_semaphore_fd = 1;
++    if (extensions->has_VK_KHR_external_semaphore_fd) extensions->has_VK_KHR_external_semaphore_win32 = 1;
++    if (extensions->has_VK_KHR_external_fence_win32) extensions->has_VK_KHR_external_fence_fd = 1;
++    if (extensions->has_VK_KHR_external_fence_fd) extensions->has_VK_KHR_external_fence_win32 = 1;
++}
++
++static const struct vulkan_driver_funcs renku_vulkan_driver_funcs =
++{
++    .p_vulkan_surface_create = renku_vulkan_surface_create,
++    .p_get_physical_device_presentation_support = renku_get_physical_device_presentation_support,
++    .p_map_instance_extensions = renku_map_instance_extensions,
++    .p_map_device_extensions = renku_map_device_extensions,
++};
++
++/**********************************************************************
++ *           RENKU_VulkanInit
++ */
++UINT RENKU_VulkanInit(UINT version, void *vulkan_handle, const struct vulkan_driver_funcs **driver_funcs)
++{
++    if (version != WINE_VULKAN_DRIVER_VERSION)
++    {
++        ERR("version mismatch, win32u wants %u but driver has %u\n", version, WINE_VULKAN_DRIVER_VERSION);
++        return STATUS_INVALID_PARAMETER;
++    }
++
++    if (!dlsym(vulkan_handle, "vkCreateSurfaceRENKU"))
++    {
++        WARN("the Vulkan loader has no VK_RENKU_surface, Vulkan windows show nothing\n");
++        return STATUS_NOT_IMPLEMENTED;
++    }
++
++    *driver_funcs = &renku_vulkan_driver_funcs;
++    return STATUS_SUCCESS;
++}
+diff --git a/dlls/winerenku.drv/window.c b/dlls/winerenku.drv/window.c
+index fc986d6b..66036952 100644
+--- a/dlls/winerenku.drv/window.c
++++ b/dlls/winerenku.drv/window.c
+@@ -114,6 +114,19 @@ struct be_window *renku_window_get(HWND hwnd)
+     return window;
+ }
+ 
++/* The BWindow of a top-level window, shown or not, with a reference for the caller; NULL for
++ * a hosted window and any other. */
++struct be_window *renku_window_get_any(HWND hwnd)
++{
++    struct renku_win_data *data;
++    struct be_window *window = NULL;
++
++    if (!(data = get_win_data(hwnd))) return NULL;
++    if ((window = data->window)) be_window_add_ref(window);
++    release_win_data(data);
++    return window;
++}
++
+ static BOOL is_toplevel(HWND hwnd)
+ {
+     HWND parent = NtUserGetAncestor(hwnd, GA_PARENT);
+-- 
+2.47.3
+
+
+From d434f9bbc8c03e72798ec2e34d1f2377becebcf8 Mon Sep 17 00:00:00 2001
+From: rations <ehqcar@proton.me>
+Date: Thu, 26 Nov 2026 10:53:03 +1000
+Subject: [PATCH 35/35] winerenku.drv: Take a window's driver messages only
+ from this team.
+
+Any program on RenkuOS can send a message to any window's port. A
+window of the driver took its own messages (MSG_SET_FRAME to
+MSG_VK_DETACH) from whoever sent them, and two of them carry the
+address of a bitmap the window then uses (MSG_SET_BITMAP,
+MSG_LAYER_BITMAP): another program sending one, by mistake or not, had
+the window read and release memory at an address of its choosing.
+
+The window now drops a driver message that BMessage::IsSourceRemote()
+says came from another team. That is the team of the message's reply
+target (src/kits/app/Message.cpp): the sending thread's reply port for
+a message that waits for a reply, and the sender's be_app_messenger for
+one that does not, so every message the driver sends itself passes.
+Messages from app_server and other programs that are not the driver's
+(input, B_WINDOW_ACTIVATED, drag and drop) are unchanged, and so is the
+host protocol (renku_host.h), which goes to the BApplication and carries
+no addresses.
+
+It is not a guard against a program set on harm: the reply team is
+written by the sender, and a program can forge it, as it can debug this
+team (every program runs as the same user, uid 0). It keeps a program
+that sends messages it does not know from corrupting Wine's memory.
+
+Tested with docs/probes/remotemsgprobe.cpp in the port, a native
+program that finds a Wine window through scripting and sends it
+MSG_SET_FRAME and MSG_SET_TITLE, against notepad, three runs each, in
+the RenkuOS build VM (build tree) and on bare metal (hrev60072+1180,
+2026-11-26): both are ignored, while a scripting B_SET_PROPERTY "Frame"
+still moves the window (9/9). The 11.22 REVISION 2 package, without
+this patch, moves the window and takes the title (7/9, in the VM). glprobe,
+d3dprobe and vkwin32probe pass as before, so the driver's own messages
+still arrive.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ dlls/winerenku.drv/be_window.cpp | 30 ++++++++++++++++++++++++++++++
+ 1 file changed, 30 insertions(+)
+
+diff --git a/dlls/winerenku.drv/be_window.cpp b/dlls/winerenku.drv/be_window.cpp
+index f2565ad8..0b08a96e 100644
+--- a/dlls/winerenku.drv/be_window.cpp
++++ b/dlls/winerenku.drv/be_window.cpp
+@@ -452,6 +452,10 @@ public:
+ 
+     void MessageReceived(BMessage *msg) override
+     {
++        /* The driver's own messages come only from this team: a program elsewhere that sends
++         * them is dropped. */
++        if (IsDriverMessage(msg->what) && msg->IsSourceRemote()) return;
++
+         switch (msg->what)
+         {
+         case MSG_SET_FRAME:
+@@ -638,6 +642,32 @@ public:
+     }
+ 
+ private:
++    static bool IsDriverMessage(uint32 what)
++    {
++        switch (what)
++        {
++        case MSG_SET_FRAME:
++        case MSG_SET_VISIBLE:
++        case MSG_SET_STYLE:
++        case MSG_ACTIVATE:
++        case MSG_MINIMIZE:
++        case MSG_GET_FRAME:
++        case MSG_SET_TITLE:
++        case MSG_SET_BITMAP:
++        case MSG_INVALIDATE:
++        case MSG_DESTROY:
++        case MSG_LAYER_NEW:
++        case MSG_LAYER_FRAME:
++        case MSG_LAYER_BITMAP:
++        case MSG_LAYER_DELETE:
++        case MSG_VK_ATTACH:
++        case MSG_VK_FRAME:
++        case MSG_VK_DETACH:
++            return true;
++        }
++        return false;
++    }
++
+     RenkuLayerView *FindLayer(int32 id)
+     {
+         std::map<int32, RenkuLayerView *>::iterator it = fLayers.find(id);
 -- 
 2.47.3
 

@@ -4,7 +4,7 @@ What could be done to improve the port, grouped by area, most useful first withi
 Each item says why it matters, and where the work goes when that is known. Items marked
 **check** describe a gap that hasn't been confirmed yet. Look before starting on one of those.
 
-State as of 2026-11-21: Wine 11.21, REVISION 16, 64-bit Windows programs only. Facts about
+State as of 2026-11-26: Wine 11.22, REVISION 3, 64-bit Windows programs only. Facts about
 the build come from that build's `config.h`, its `config.log`, and the libraries its unix
 modules link (`objdump -p`).
 
@@ -41,10 +41,16 @@ nothing until the kernel supports it.
   there.
 - [ ] **check:** faults in threads Wine didn't create (Be API looper threads), and shared file
   mappings. Another Haiku-family port needed kernel fixes for both.
+- [ ] **A toolchain identity of RenkuOS's own:** its own target triple and a predefined
+  RenkuOS macro. Today the compiler identifies RenkuOS as Haiku (`__HAIKU__`, and meson's
+  `host_machine.system()` is `haiku`), so Mesa and every port build RenkuOS as Haiku. This
+  is a RenkuOS-wide decision: every port's `__HAIKU__` and configure checks would need to
+  accept the new name, this one included. It unblocks Mesa's `renku` platform
+  ([docs/VULKAN-PLAN.md](docs/VULKAN-PLAN.md) §4).
 
 ## 3. The graphics driver (`winerenku.drv`)
 
-Open items from the patch table and [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRIVER-PLAN.md):
+Open items from the patch table ([PATCHES.md](PATCHES.md)) and [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRIVER-PLAN.md):
 
 - [ ] Dead (accent) keys. win32u's layout tables have none, so an accent types at once.
 - [ ] Input methods (IME), for Chinese, Japanese and Korean input, through RenkuOS's input
@@ -52,6 +58,8 @@ Open items from the patch table and [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRI
 - [ ] Clipboard images and other formats. Only text is carried today.
 - [ ] Display mode changes and multiple monitors. Today the screen is only reported from
   `BScreen`; no mode switching. Games that set a resolution need this.
+- [ ] **check:** raw mouse input (`WM_INPUT` with relative motion) and `ClipCursor`. Games
+  with mouse look need both. Find out what the driver gives today.
 - [ ] A work area that leaves out the Deskbar.
 - [ ] Showing a window without activating it, and Deskbar "Quit".
 - [ ] Window icons in the Deskbar and window tab, as far as RenkuOS supports them.
@@ -63,13 +71,27 @@ Open items from the patch table and [docs/NATIVE-DRIVER-PLAN.md](docs/NATIVE-DRI
 
 ## 4. 3D graphics
 
-- [ ] **Hardware OpenGL.** OpenGL, and Direct3D through wined3d, renders in software today
-  (OSMesa, llvmpipe). Next step: a probe of the native Mesa and BGLView path with RenkuOS's GPU
-  drivers, as the driver plan's phase 6 describes.
-- [ ] **Vulkan presentation, so DXVK and vkd3d-proton can work.** Mesa on RenkuOS offers no
-  Vulkan surface extension Wine can use, so `winevulkan` can't present. This needs a RenkuOS
-  window-system integration, either in Mesa or through the driver. It is the way to fast
-  Direct3D 9–12 for games.
+Planned in [docs/VULKAN-PLAN.md](docs/VULKAN-PLAN.md), written against Mesa 26.3.1, Vulkan
+1.4.369, DXVK v3.1.1 and vkd3d-proton v3.1.
+
+- [ ] **Current Mesa and Vulkan on RenkuOS.** RenkuOS has Mesa 22.0.5 and no Vulkan driver
+  installed. Mesa 26.3.1, libglvnd 1.7.0 and Vulkan 1.4.369 are built for RenkuOS and
+  probed (plan §2.1, §5 A): lavapipe runs and meets DXVK's and vkd3d-proton's driver
+  requirements, surfaceless EGL gives desktop GL 4.6, and native `BGLView` programs draw
+  through the new libGL. Mesa's EGL driver needed four fixes for Wine (REVISION 3 of its
+  recipe). This port's OpenGL moved from OSMesa to EGL in REVISION 17 (patch 18; plan §3.4,
+  §5 D). Still to do: get them into RenkuOS's repositories, so that REVISION 17 installs
+  anywhere.
+- [x] **Vulkan presentation, so DXVK and vkd3d-proton can work.** Done in REVISION 3 (patches
+  33–35), with `VK_RENKU_surface` (number 735, registered with Khronos on 2026-11-25), a
+  RenkuOS back end in Mesa's WSI and the platform in the Vulkan loader, in the RenkuOS
+  graphics ports (loader 1.4.369 REVISION 3, Mesa 26.3.1 REVISION 5). Vulkan, wined3d's Vulkan
+  renderer, Wine's d3d12, vkd3d-proton and DXVK present into windows (plan §2.3). Still to do:
+  those graphics ports in RenkuOS's repositories (above); a DXVK release with DXVK's fix
+  84383189, without which a back buffer that was only cleared shows as never cleared; Khronos
+  publishing the extension's interface, after which patch 33's `winevk.xml` addition goes.
+- [ ] **Hardware OpenGL and Vulkan.** Needs GPU drivers for Mesa, which expects Linux's DRM
+  interface, and Zink in Mesa's EGL driver for RenkuOS. Long-term RenkuOS work (plan §5 F).
 
 ## 5. Input: game controllers
 
