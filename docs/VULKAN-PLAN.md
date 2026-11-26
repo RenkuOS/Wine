@@ -141,6 +141,15 @@ results in the build VM.)
 
 OpenGL is unchanged: `glprobe` 29/29 and `d3dprobe` 8/8 on the driver's GL.
 
+**A window whose looper is stuck.** The driver waits up to a second for a window's looper
+to take a Vulkan surface's view. `probes/vkstallprobe.c`, with `probes/loopstall.cpp`
+suspending the window's looper thread for a few seconds, reaches the two cases nothing else
+does. An attach that timed out is asked again: once the looper runs, the next present is quick
+and its frame is on screen at the client area. Messages left for a view that has gone, when
+the surface or the window is destroyed while the looper is stuck, are dropped: a new
+window's surface presents afterwards, and nothing crashes. 33/33 three times in the build VM
+and three times on bare metal with the 11.22 REVISION 3 package, 2026-11-26.
+
 **DXVK and a cleared back buffer.** DXVK 3.1.1 presents through the driver: a back buffer
 written with `UpdateSubresource` is on screen in the right colour, 60 frames out of 60. But a
 back buffer that was only cleared (`ClearRenderTargetView`, or D3D9's `Clear`) and then
