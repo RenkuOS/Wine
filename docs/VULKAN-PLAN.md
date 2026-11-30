@@ -33,7 +33,7 @@ Latest releases as of 2026-11-21, from each project's release tags:
 | vkd3d-proton | v3.1 | Direct3D 12 |
 
 Wine 11.21's winevulkan is generated from `vk.xml` 1.4.363
-(`dlls/winevulkan/make_vulkan:65`).
+(`dlls/winevulkan/make_vulkan:65`), Wine 11.23's from 1.4.369.
 
 ## 2. What RenkuOS has today
 
@@ -159,7 +159,7 @@ flushed the deferred clears only of shared images in a non-default layout, which
 only cleared is not, so its clear was still pending when the frame went to presentation (2.7.1
 walked the deferred clears themselves). Logging in a DXVK build showed one clear still pending
 after the frame's commands were ended. DXVK fixed it in 84383189, "[dxvk] Fix clearing shared
-images" (2026-09-22, issue #5919), which is in no release yet. **DXVK 3.1.1 with that commit
+images" (2026-09-22, issue #5919), which DXVK 3.2 (2026-11-26) is the first release to have. **DXVK 3.1.1 with that commit
 passes d3dprobe 8/8** three times in the build VM and three times on bare metal, so a DXVK
 build that has it is the one to use; the 3.1.1 release still gives 6/8. Nothing in Wine or
 Mesa needs to change for it.

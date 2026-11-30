@@ -4,7 +4,8 @@ What could be done to improve the port, grouped by area, most useful first withi
 Each item says why it matters, and where the work goes when that is known. Items marked
 **check** describe a gap that hasn't been confirmed yet. Look before starting on one of those.
 
-State as of 2026-11-26: Wine 11.22, REVISION 3, 64-bit Windows programs only. Facts about
+State as of 2026-11-30: Wine 11.23, REVISION 1, 64-bit Windows programs, and 32-bit ones on
+RenkuOS hrev60072+1418 (nightly build 105) or later. Facts about
 the build come from that build's `config.h`, its `config.log`, and the libraries its unix
 modules link (`objdump -p`).
 
@@ -29,16 +30,17 @@ How to change a patch is in [AGENTS.md](AGENTS.md) and the [README](README.md).
 ## 2. Kernel: 32-bit programs and debugging (RenkuOS/Source)
 
 These changes go to [RenkuOS/Source](https://github.com/RenkuOS/Source) as their own pull
-requests, never into this repo. The Wine side is already here (patches 10 and 12) and does
-nothing until the kernel supports it.
+requests, never into this repo. The Wine side is here (patches 10 and 12).
 
-- [ ] **WoW64: 32-bit Windows programs.** They need per-team LDT entries, FS/DS/ES kept per
-  thread, and FS saved across signals. Today every 32-bit program exits with "No LDT support".
-  That rules out most older programs and games, and the 32-bit parts of many installers.
-- [ ] **Hardware breakpoints** (`THREAD_SET_DEBUG_REGISTERS`, and DR6 in the signal frame).
-  Copy protection and debuggers use them.
-- [ ] **`int3` and single-step reported as SIGTRAP.** Wine expects a breakpoint exception
-  there.
+- [x] **WoW64: 32-bit Windows programs.** Per-team LDT entries, FS/DS/ES kept per thread, and
+  FS saved across signals: RenkuOS/Source #627 and #628, merged 2026-11-26 and 2026-11-27.
+  Before, every 32-bit program exited with "No LDT support".
+- [x] **Hardware breakpoints** (`THREAD_SET_DEBUG_REGISTERS`, and DR6 in the signal frame):
+  RenkuOS/Source #629, merged 2026-11-28. Copy protection and debuggers use them.
+- [x] **`int3` and single-step reported as SIGTRAP**, which Wine turns into breakpoint and
+  single-step exceptions: RenkuOS/Source #631, merged 2026-11-28.
+
+  All four are in RenkuOS since hrev60072+1418 (nightly build 105).
 - [ ] **check:** faults in threads Wine didn't create (Be API looper threads), and shared file
   mappings. Another Haiku-family port needed kernel fixes for both.
 - [ ] **A toolchain identity of RenkuOS's own:** its own target triple and a predefined
@@ -80,16 +82,17 @@ Planned in [docs/VULKAN-PLAN.md](docs/VULKAN-PLAN.md), written against Mesa 26.3
   requirements, surfaceless EGL gives desktop GL 4.6, and native `BGLView` programs draw
   through the new libGL. Mesa's EGL driver needed four fixes for Wine (REVISION 3 of its
   recipe). This port's OpenGL moved from OSMesa to EGL in REVISION 17 (patch 18; plan §3.4,
-  §5 D). Still to do: get them into RenkuOS's repositories, so that REVISION 17 installs
-  anywhere.
-- [x] **Vulkan presentation, so DXVK and vkd3d-proton can work.** Done in REVISION 3 (patches
+  §5 D). Their recipes are in RenkuOS/RenkuOSPorts (#19 and #27, merged 2026-11-23 and
+  2026-11-26). Still to do: x86_64 packages built from them in a RenkuOS repository (it builds
+  arm64 packages only so far), so that this port installs anywhere.
+- [x] **Vulkan presentation, so DXVK and vkd3d-proton can work.** Done in 11.22 REVISION 3 (patches
   33–35), with `VK_RENKU_surface` (number 735, registered with Khronos on 2026-11-25), a
   RenkuOS back end in Mesa's WSI and the platform in the Vulkan loader, in the RenkuOS
   graphics ports (loader 1.4.369 REVISION 3, Mesa 26.3.1 REVISION 5). Vulkan, wined3d's Vulkan
-  renderer, Wine's d3d12, vkd3d-proton and DXVK present into windows (plan §2.3). Still to do:
-  those graphics ports in RenkuOS's repositories (above); a DXVK release with DXVK's fix
-  84383189, without which a back buffer that was only cleared shows as never cleared; Khronos
-  publishing the extension's interface, after which patch 33's `winevk.xml` addition goes.
+  renderer, Wine's d3d12, vkd3d-proton and DXVK present into windows (plan §2.3); DXVK needs
+  3.2 or later (its fix 84383189). Still to do: packages of those graphics ports in RenkuOS's
+  repositories (above), and Khronos publishing the extension's interface, after which patch
+  33's `winevk.xml` addition goes.
 - [ ] **Hardware OpenGL and Vulkan.** Needs GPU drivers for Mesa, which expects Linux's DRM
   interface, and Zink in Mesa's EGL driver for RenkuOS. Long-term RenkuOS work (plan §5 F).
 
