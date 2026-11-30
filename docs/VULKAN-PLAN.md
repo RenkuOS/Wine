@@ -135,7 +135,7 @@ results in the build VM.)
 | V1 | `probes/vkwin32probe.c` | **Passes.** The instance offers `VK_KHR_win32_surface` and hides the host's `VK_RENKU_surface`; a top-level window's surface has the client area's extent, B8G8R8A8 formats and FIFO; its frame is on screen the right way up, in the right colours and in the right place. |
 | V2 | `probes/d3dprobe.c` with `WINE_D3D_CONFIG=renderer=vulkan` | **Passes**, 8/8: wined3d's Vulkan renderer makes D3D9 and D3D11 devices on lavapipe, and their surfaces through the driver (`renku_vulkan_surface_create` in a `+vulkan` trace). |
 | V3 | `probes/d3d12probe.cpp` | **Passes**, 15/15: Wine's d3d12 (vkd3d) on lavapipe, a flip-model swap chain, two presents checked on screen. |
-| V4 | `probes/d3dprobe.c` on DXVK 3.1.1 | **Passes**, 8/8, with DXVK's commit 84383189 (below). The 3.1.1 release fails the two screen checks of a back buffer that was only cleared (6/8), DXVK's bug. DXVK's log reports lavapipe (`Found device: llvmpipe (LLVM 21.1.8, 256 bits) (llvmpipe 26.3.1)`); the HUD has not been looked at. |
+| V4 | `probes/d3dprobe.c` on DXVK 3.1.1 | **Passes**, 8/8, with DXVK's commit 84383189 (below). The 3.1.1 release fails the two screen checks of a back buffer that was only cleared (6/8), DXVK's bug; the 3.2 release, the first with that commit, passes 8/8 (Wine 11.23, 2026-11-30). DXVK's log reports lavapipe (`Found device: llvmpipe (LLVM 21.1.8, 256 bits) (llvmpipe 26.3.1)`); the HUD has not been looked at. |
 | V5 | `probes/d3d12probe.cpp` on vkd3d-proton 3.1 | **Passes**, 15/15. |
 | V6 | `probes/vkwin32probe.c` | **Passes.** FIFO 60 presents in 0.985 s at 60 Hz; a surface on a child window inside a parent painted with GDI, at the child's place with the parent's drawing around it; a resize (`VK_SUBOPTIMAL_KHR`, a swapchain recreated with `oldSwapchain` fills the new size); a minimize and restore; the window destroyed before its swapchain (`VK_ERROR_OUT_OF_DATE_KHR`, no crash). 50/50. |
 
@@ -161,7 +161,9 @@ walked the deferred clears themselves). Logging in a DXVK build showed one clear
 after the frame's commands were ended. DXVK fixed it in 84383189, "[dxvk] Fix clearing shared
 images" (2026-09-22, issue #5919), which DXVK 3.2 (2026-11-26) is the first release to have. **DXVK 3.1.1 with that commit
 passes d3dprobe 8/8** three times in the build VM and three times on bare metal, so a DXVK
-build that has it is the one to use; the 3.1.1 release still gives 6/8. Nothing in Wine or
+build that has it is the one to use; the 3.1.1 release still gives 6/8. **DXVK's 3.2 release
+passes 8/8** three times in the build VM and three times on bare metal, with Wine 11.23
+REVISION 1, 2026-11-30. Nothing in Wine or
 Mesa needs to change for it.
 
 **A driver window takes its own messages only from its own team** (patch 35):
