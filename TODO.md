@@ -126,7 +126,7 @@ Planned in [docs/VULKAN-PLAN.md](docs/VULKAN-PLAN.md), written against Mesa 26.3
     priority;
   - listing hardware outputs and inputs as endpoints of their own, besides the mixer and the
     default input.
-- [ ] **MIDI through the Midi Kit**, for winmm's MIDI in and out.
+- [ ] **MIDI through the Midi Kit**, for winmm's MIDI in and out, then a General MIDI synth: [docs/MIDI-PLAN.md](docs/MIDI-PLAN.md).
 
 ## 7. Desktop and file system integration
 
