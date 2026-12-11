@@ -277,7 +277,11 @@ tools/rebase.sh             # or: tools/rebase.sh <version>
 ```
 
 With no version it takes the newest release tag of the repository the recipe downloads from,
-and does nothing if the port is already on it. Otherwise it downloads that release's tarball,
+and does nothing if the port is already on it. A release candidate is taken only when named
+(`tools/rebase.sh 12.0-rc1`): the recipe and patchset are then spelled the Haiku way,
+`wine-12.0~rc1.recipe` (which sorts before `12.0`), with `${portVersion/\~/-}` for the
+tarball's name and directory, while the dev tree's tag, branch and worktree keep upstream's
+spelling, `pristine-12.0-rc1` (git refuses `~` in a ref name). Otherwise it downloads that release's tarball,
 commits it into the dev tree as a new root tagged `pristine-<version>` (the dev tree's checkout
 and uncommitted work are not touched), and applies the current patchset with `git am -3` on a
 new branch `renku-<version>`, in a worktree beside the dev tree. It prints the driver interface

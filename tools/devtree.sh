@@ -33,7 +33,10 @@ fi
 recipe="$REPO/$RECIPE"
 pset="$REPO/$PSET"
 [ -f "$recipe" ] && [ -f "$pset" ] || { echo "devtree: no $RECIPE or $PSET" >&2; exit 2; }
-value() { sed -n "s/^$1=\"\\(.*\\)\"/\\1/p" "$recipe" | head -n1 | sed "s/\${portVersion}/$VER/g; s/\$portVersion/$VER/g"; }
+# Only upstream's names are read here (SOURCE_URI, SOURCE_DIR), so every spelling of the
+# version, ${portVersion/\~/-} for a release candidate included, becomes upstream's: $UPVER.
+value() { sed -n "s/^$1=\"\\(.*\\)\"/\\1/p" "$recipe" | head -n1 \
+    | sed "s/\${portVersion\/\\\\~\/-}/$UPVER/g; s/\${portVersion}/$UPVER/g; s/\$portVersion/$UPVER/g"; }
 uri=$(value SOURCE_URI)
 sha=$(value CHECKSUM_SHA256)
 srcdir=$(value SOURCE_DIR)
@@ -64,9 +67,9 @@ cd "$dir"
 # yours. The global excludes are off, so that a personal ignore rule cannot leave a file out.
 gitc() { git -c user.name="devtree" -c user.email="devtree@localhost" \
              -c core.excludesFile=/dev/null "$@"; }
-git init -q -b "renku-$VER"
+git init -q -b "renku-$UPVER"
 gitc add -A
-gitc commit -qm "wine-$VER pristine"
+gitc commit -qm "wine-$UPVER pristine"
 git tag "$PRISTINE"
 echo "Pristine tree $(git rev-parse --short 'HEAD^{tree}') tagged $PRISTINE."
 
@@ -74,6 +77,6 @@ gitc am -q --committer-date-is-author-date "$pset"
 want=$(grep -c '^From [0-9a-f]\{40\} ' "$pset")
 have=$(git rev-list --count "$PRISTINE..HEAD")
 [ "$want" = "$have" ] || { echo "devtree: $want patches in the patchset, $have commits" >&2; exit 1; }
-echo "Applied $have patches on branch renku-$VER."
+echo "Applied $have patches on branch renku-$UPVER."
 echo "Tree $(git rev-parse 'HEAD^{tree}')"
 echo "Set WINE_DEV_TREE=$(pwd) in tools/local.conf."

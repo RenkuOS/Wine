@@ -5,6 +5,10 @@
 #   tools/rebase.sh [<version>]         start; <version> defaults to the newest release upstream
 #   tools/rebase.sh --finish <version>  once every patch is applied
 #
+# A release candidate is taken only when named: 12.0-rc1 (or 12.0~rc1). The recipe and the
+# patchset then use Haiku's spelling, wine-12.0~rc1.recipe, which sorts before 12.0, and the
+# dev tree's tag, branch and worktree upstream's, pristine-12.0-rc1 (git refuses ~ in a ref).
+#
 # Start:
 #   1. finds the newest release: the highest wine-X.Y tag in the repository the recipe's
 #      SOURCE_URI downloads from (release candidates are left out);
@@ -44,10 +48,14 @@ die() { echo "rebase: $*" >&2; exit 2; }
 gitc() { git -c user.name="devtree" -c user.email="devtree@localhost" \
              -c core.excludesFile=/dev/null "$@"; }
 recipe_value() {
-    sed -n "s/^$1=\"\\(.*\\)\"/\\1/p" "$REPO/$RECIPE" | head -n1 | sed "s/\${portVersion}/$2/g; s/\$portVersion/$2/g"
+    sed -n "s/^$1=\"\\(.*\\)\"/\\1/p" "$REPO/$RECIPE" | head -n1 \
+        | sed "s/\${portVersion\/\\\\~\/-}/$2/g; s/\${portVersion}/$2/g; s/\$portVersion/$2/g"
 }
+# Upstream's spelling of a version (12.0-rc1), and Haiku's (12.0~rc1).
+upstream_ver() { printf '%s' "$1" | sed 's/~rc/-rc/'; }
+port_ver() { printf '%s' "$1" | sed 's/-rc/~rc/'; }
 
-OLD=$VER
+OLD=$UPVER
 INTERFACES="include/wine/gdi_driver.h include/wine/opengl_driver.h include/wine/vulkan_driver.h include/ntuser.h"
 REFERENCE="dlls/win32u dlls/winemac.drv dlls/winewayland.drv programs/explorer"
 
@@ -80,7 +88,8 @@ start() {
               | sort -V | tail -n1)
         [ -n "$NEW" ] || die "cannot list the release tags of $upstream"
     fi
-    if [ "$(printf '%s\n%s\n' "$OLD" "$NEW" | sort -V | tail -n1)" = "$OLD" ]; then
+    NEW=$(upstream_ver "$NEW")
+    if [ "$(printf '%s\n%s\n' "$VER" "$(port_ver "$NEW")" | sort -V | tail -n1)" = "$VER" ]; then
         echo "The port is on wine-$OLD; the newest release is wine-$NEW. Nothing to do."
         return 0
     fi
@@ -138,8 +147,9 @@ start() {
 }
 
 finish() {
-    NEW=${1:-}
+    NEW=$(upstream_ver "${1:-}")
     [ -n "$NEW" ] || die "--finish needs the version"
+    NEWP=$(port_ver "$NEW")
     WT="${DEV%/}-rebase-$NEW"
     [ -d "$WT" ] || die "no worktree $WT"
     ga=$(git -C "$WT" rev-parse --git-path rebase-apply)
@@ -160,11 +170,18 @@ finish() {
     [ "$want" = "$have" ] || die "the regenerated patchset gives tree $have, not $want"
     echo "The $n-patch patchset applies to pristine-$NEW and gives tree $want."
 
-    new_recipe="app-emulation/wine/wine-$NEW.recipe"
-    new_pset="app-emulation/wine/patches/wine-$NEW.patchset"
+    new_recipe="app-emulation/wine/wine-$NEWP.recipe"
+    new_pset="app-emulation/wine/patches/wine-$NEWP.patchset"
     git -C "$REPO" mv "$RECIPE" "$new_recipe"
     sed -i "s/^CHECKSUM_SHA256=\".*\"/CHECKSUM_SHA256=\"$sha\"/; s/^REVISION=\".*\"/REVISION=\"1\"/" \
         "$REPO/$new_recipe"
+    # Upstream's names (tarball, its directory) need upstream's spelling of a release
+    # candidate: ${portVersion/\~/-}, as haikuports' other ~rc recipes do. A final release
+    # goes back to plain ${portVersion}.
+    case $NEWP in
+        *~*) sed -i '/^SOURCE_\(URI\|DIR\)=/s/\${portVersion}/${portVersion\/\\~\/-}/g' "$REPO/$new_recipe" ;;
+        *)   sed -i '/^SOURCE_\(URI\|DIR\)=/s/\${portVersion\/\\~\/-}/${portVersion}/g' "$REPO/$new_recipe" ;;
+    esac
     git -C "$REPO" mv "$PSET" "$new_pset"
     cp "$tmp/new.patchset" "$REPO/$new_pset"
     git -C "$DEV" worktree remove "$WT"

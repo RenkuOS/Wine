@@ -3,7 +3,7 @@
 #
 # A clean `haikuporter -c` build recompiles all of Wine, about ten thousand objects. A change
 # does not need one to be tested. haikuporter applies .patchset files with git, so
-#   work-<ver>/sources/wine-wine-<ver>   (<ver> from the recipe, see common.sh)
+#   work-<ver>/sources/wine-wine-<upver>   (<ver>, <upver> from the recipe, see common.sh)
 # is a real git repo whose HEAD^{tree} is the patchset's tree, and every source change made in
 # it since is visible to git. That makes two things cheap, and checkable:
 #   - testing a change: push the files, make the one target, run against the build tree;
@@ -39,7 +39,7 @@ set -eu
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 . "$REPO/tools/common.sh"
 # Paths on the build machine are relative to its home directory, where ssh starts.
-WORK="$PORTS/app-emulation/wine/work-$VER/sources/wine-wine-$VER"
+WORK="$PORTS/app-emulation/wine/work-$VER/sources/wine-wine-$UPVER"
 PORT=wine-$VER
 
 # Files haikuporter/autoreconf regenerate on every build. They are not edits, and pulling them

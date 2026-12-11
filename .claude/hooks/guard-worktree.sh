@@ -58,7 +58,8 @@ fi
 
 # Check the work tree the command names (haikuporter -c wine-11.19, rm work-11.19), which need
 # not be this checkout's version: an old tree can still hold edits.
-target=$(printf '%s' "$cmd" | sed -n 's/.*\(wine\|work\)-\([0-9][0-9]*\.[0-9][0-9.]*[0-9]\).*/\2/p' | head -n1)
+# A release candidate is 12.0~rc1 there (common.sh also takes 12.0-rc1).
+target=$(printf '%s' "$cmd" | sed -En 's/.*(wine|work)-([0-9]+\.[0-9.]*[0-9]([~-]rc[0-9]+)?).*/\2/p' | head -n1)
 [ -n "$target" ] && export WINE_PORT_VERSION="$target" && VER="$target"
 
 # --- only block if that tree actually holds work that exists nowhere else ---------------------

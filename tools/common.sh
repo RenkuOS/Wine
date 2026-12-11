@@ -12,8 +12,12 @@
 #   WINE_UPSTREAM_TREE, RENKU_SOURCE_TREE   optional local clones, shown by tools/status.sh
 #
 # Derived:
-#   VER       port version, from the newest wine-<ver>.recipe in app-emulation/wine/
-#   PRISTINE  the dev tree's tag on that version's pristine import, pristine-<ver>
+#   VER       port version, from the newest wine-<ver>.recipe in app-emulation/wine/; a release
+#             candidate is spelled the Haiku way, 12.0~rc1 (sorts before 12.0)
+#   UPVER     the same version as upstream spells it: 12.0-rc1. It names the tag, the tarball
+#             and its directory, and the dev tree's refs (git refuses ~ in a ref name). For a
+#             final release UPVER = VER.
+#   PRISTINE  the dev tree's tag on that version's pristine import, pristine-<upver>
 #   RECIPE / PSET   repo-relative paths of the recipe and the patchset
 #   DEV, HOST, PORTS   the settings above
 
@@ -27,10 +31,12 @@ _cs_ver=${WINE_PORT_VERSION-}
 unset _cs_dev _cs_host _cs_ports _cs_ver
 
 _cs_pv=$(ls "$REPO"/app-emulation/wine/wine-*.recipe 2>/dev/null \
-         | sed -n 's|.*/wine-\([0-9][0-9.]*\)\.recipe$|\1|p' | sort -V | tail -1)
+         | sed -n 's|.*/wine-\([0-9][0-9.]*\(~rc[0-9]*\)\{0,1\}\)\.recipe$|\1|p' | sort -V | tail -1)
 VER="${WINE_PORT_VERSION:-$_cs_pv}"
+VER=$(printf '%s' "$VER" | sed 's/-rc/~rc/')
+UPVER=$(printf '%s' "$VER" | sed 's/~rc/-rc/')
 unset _cs_pv
-PRISTINE="pristine-$VER"
+PRISTINE="pristine-$UPVER"
 RECIPE="app-emulation/wine/wine-$VER.recipe"
 PSET="app-emulation/wine/patches/wine-$VER.patchset"
 
