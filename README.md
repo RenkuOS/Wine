@@ -3,7 +3,7 @@
 > This repository is the source of the `wine` package for RenkuOS. Built packages are on its
 > [Releases](https://github.com/RenkuOS/Wine/releases) page.
 
-Patches for **Wine 11.23** on RenkuOS, built as a port with `haikuporter`. They give Windows
+Patches for **Wine 12.0-rc1** on RenkuOS, built as a port with `haikuporter`. They give Windows
 programs native RenkuOS windows through a new graphics driver, `winerenku.drv`, and fix what
 kept Windows programs, installers and Winelib modules from working on RenkuOS: the loader,
 thread signals, wineserver, xattrs, C++ static constructors in Winelib modules, and more (the
@@ -34,9 +34,9 @@ downloads the upstream tarball (checksum pinned in the recipe) and applies the p
 
 ```
 app-emulation/wine/            drop-in replacement for the haikuports port directory
-  wine-11.23.recipe            REVISION=1
+  wine-12.0~rc1.recipe         REVISION=1
   patches/
-    wine-11.23.patchset        the 36 patches in PATCHES.md (this is the deliverable)
+    wine-12.0~rc1.patchset     the 36 patches in PATCHES.md (this is the deliverable)
   additional-files/
     wine.rdef.in               Deskbar icon/version resource template
 tools/                         scripts for maintaining the port (settings: tools/local.conf.example)
@@ -61,7 +61,7 @@ TODO.md                        what could make Wine better on RenkuOS
 
 ## The patchset
 
-Thirty-six patches against pristine Wine 11.23: 1 from the upstream port, 2–36 local. Every
+Thirty-six patches against pristine Wine 12.0-rc1: 1 from the upstream port, 2–36 local. Every
 patch, why it exists, and what was dropped in each rebase is in [PATCHES.md](PATCHES.md).
 
 ## Building
@@ -75,10 +75,10 @@ cp -a app-emulation/wine/. ~/haikuports/app-emulation/wine/
 
 # 2. Build (about 30 minutes with -j12 in the RenkuOS build VM; builds i386 and x86_64)
 cd ~/haikuports
-haikuporter -y -j8 wine-11.23
+haikuporter -y -j8 wine-12.0~rc1
 ```
 
-The package lands in `~/haikuports/packages/wine-11.23-1-x86_64.hpkg`.
+The package lands in `~/haikuports/packages/wine-12.0~rc1-1-x86_64.hpkg`.
 
 That plain `haikuporter` build is right for a first build. **Do not rebuild a changed port
 that way:** without `-c`, haikuporter does not re-apply a changed patchset, and the revision is
@@ -97,7 +97,7 @@ runtime_loader: Cannot open file /packages/wine-11.8-8/.self/lib/wine/x86_64-uni
 So a changed port is always built clean, and left alone until it ends:
 
 ```sh
-haikuporter -y -c wine-11.23 && haikuporter -y -j12 wine-11.23   # 19 min in the build VM
+haikuporter -y -c wine-12.0~rc1 && haikuporter -y -j12 wine-12.0~rc1   # 19 min in the build VM
 ```
 
 That is only needed for a package. Testing a change needs no package at all (below), so a
@@ -116,7 +116,7 @@ payload is unchanged; they are the symptom.
 **Stop the build VM cleanly.** A hard stop loses recently written file data on BFS (a fresh
 hpkg came back zero-filled: `package list` reported "Invalid magic"), but not the older build
 tree. After one, check the recent outputs. If only the package was lost, and the work tree
-was built for the same `REVISION`, `haikuporter -y -j12 wine-11.23` without `-c` makes it again:
+was built for the same `REVISION`, `haikuporter -y -j12 wine-12.0~rc1` without `-c` makes it again:
 `flag.build` makes it skip the build. Otherwise build clean.
 
 Build dependencies are declared in the recipe (`BUILD_REQUIRES`/`BUILD_PREREQUIRES`) and include
@@ -129,7 +129,7 @@ HaikuPorts' or RenkuOS's repositories yet (see *Installing*).
 
 ### Iterating without rebuilding everything
 
-`haikuporter` applies `.patchset` files **with git**, so `work-11.23/sources/wine-wine-11.23`
+`haikuporter` applies `.patchset` files **with git**, so `work-12.0~rc1/sources/wine-wine-12.0-rc1`
 on the build machine is a git repo whose `HEAD^{tree}` is the patchset's tree, and every change
 made in it since is visible to git. `tools/winework.sh` builds the loop on that. Set it up once:
 copy `tools/local.conf.example` to `tools/local.conf` and fill in your dev tree (see
@@ -160,7 +160,7 @@ export WINELOADER=<work tree>/loader/wine
 (`WINEDLLPATH` does *not* work for this: its entries are appended *after* the installed
 directory, so an installed builtin always wins.)
 
-> **`haikuporter -c` deletes `work-11.23/sources/` without warning.** An edit that exists only
+> **`haikuporter -c` deletes `work-12.0~rc1/sources/` without warning.** An edit that exists only
 > there is one command from being lost; that has happened twice here. `tools/winework.sh
 > status` lists such edits and `pull` copies them into the dev tree. Every source change
 > ultimately belongs in the patchset (see below).
@@ -168,7 +168,7 @@ directory, so an installed builtin always wins.)
 ### Installing
 
 ```sh
-pkgman install ./wine-11.23-1-x86_64.hpkg
+pkgman install ./wine-12.0~rc1-1-x86_64.hpkg
 ```
 
 - **On RenkuOS, build it there.** A package built on RenkuOS requires the build machine's
@@ -176,12 +176,13 @@ pkgman install ./wine-11.23-1-x86_64.hpkg
   RenkuOS's system package is still named `haiku`).
   `haikuporter` bakes the build machine's system revision in as a floor, so an older system
   refuses to install it; newer is fine, as this is a userland package, not a kernel add-on. A
-  package built on another system with the same `wine-11.23-1` label does not install here,
+  package built on another system with the same `wine-12.0~rc1-1` label does not install here,
   so do not mix builds in one repository or on one machine.
   REVISIONs 11 to 16 were built on hrev60072+959 and require at least that; 11.21 REVISION 17
   and 11.22 REVISIONs 1 to 3 were built on hrev60072+1180 (nightly build 95), 11.23 REVISION 1
   on hrev60072+1418 (nightly build 105), whose kernel runs 32-bit Windows programs and sets
-  hardware breakpoints (patches 10 and 12). An older RenkuOS
+  hardware breakpoints (patches 10 and 12), and 12.0~rc1 REVISION 1 on hrev60072+2416
+  (nightly build 116), which it requires. An older RenkuOS
   updates from the package repository in the
   [nightly release](https://github.com/RenkuOS/Source/releases/tag/nightly)
   (`renkuos-x86_64-repo.tar`): `pkgman install` its `haiku`, `haiku_loader`, `haiku_devel`
@@ -250,13 +251,13 @@ produced:
 
 ```sh
 # One-time: make the dev tree from this repo: the recipe's tarball (SHA256 checked), committed
-# and tagged pristine-11.23 (tree c994c767..., the same as upstream's wine-11.23 tag), then the
-# patchset applied as one commit per patch on branch renku-11.23
+# and tagged pristine-12.0-rc1 (tree 1be5954f..., the same as upstream's wine-12.0-rc1 tag), then
+# the patchset applied as one commit per patch on branch renku-12.0-rc1
 tools/devtree.sh ~/src/wine-renku-dev
 
 # Then, for every change: edit, commit, regenerate, commit the patchset here
-git format-patch --stdout pristine-11.23..HEAD \
-  > /path/to/renku-wine-port/app-emulation/wine/patches/wine-11.23.patchset
+git format-patch --stdout pristine-12.0-rc1..HEAD \
+  > /path/to/renku-wine-port/app-emulation/wine/patches/wine-12.0~rc1.patchset
 ```
 
 Each commit is one patch, in order. Bump `REVISION` in the recipe whenever the patchset or
@@ -265,8 +266,8 @@ recipe changes — never reuse a published revision.
 To verify a regenerated patchset reproduces the tree it came from:
 
 ```sh
-git worktree add --detach /tmp/verify pristine-11.23
-cd /tmp/verify && git am /path/to/patches/wine-11.23.patchset
+git worktree add --detach /tmp/verify pristine-12.0-rc1
+cd /tmp/verify && git am /path/to/patches/wine-12.0~rc1.patchset
 git rev-parse HEAD^{tree}   # must equal the dev tree's HEAD^{tree}
 ```
 
@@ -443,6 +444,12 @@ event timing, position, low-latency and exclusive streams, waveOut, DirectSound 
 capture.
 
 ## Revision history
+
+### wine-12.0~rc1
+
+| REVISION | Notes |
+|---|---|
+| 1 | The 36 patches of 11.23 REVISION 1 moved to Wine 12.0-rc1 with `tools/rebase.sh`, which now takes a release candidate when named: the port is spelled the Haiku way, `12.0~rc1`, and the dev tree's refs upstream's, `12.0-rc1`. All 36 applied without conflicts. The GDI driver interface went from 110 to 111 for a new, optional `pCreateD3DKMTResource` hook, which `winerenku.drv` leaves to the null driver (its -1 keeps win32u's own texture export for OpenGL swapchains); OpenGL 41 and Vulkan 48 are unchanged. 12.0-rc1 pins `vk.xml` 1.4.370, which has Khronos' disabled `VK_RENKU_surface` entry: `make_vulkan` run on it reproduces patch 33's files, and without the `winevk.xml` addition upstream's, so only patch 33's message changed. The recipe takes the Deskbar version numbers from before the `~` (with `0~rc1` as its minor number, `rc` refused `wine.rdef`). Pristine 12.0-rc1 is upstream's `wine-12.0-rc1` tree (`1be5954f`). The patchset applies to it and gives tree `3ba689f5`, the dev tree's. **Built** clean on the RenkuOS build VM (nightly 116, hrev60072+2416), 2026-12-11: the work tree's tree is `3ba689f5`, `SONAME_LIBEGL` and `SONAME_LIBVULKAN` in `config.h`, `checkpkg` OK (only `/packages/wine-12.0~rc1-1/`); it requires `haiku>=r1~beta6_hrev60072_2416-1`, otherwise the same as 11.23. **Installed** there, over 11.23-1: a new prefix in 55 s with Wine Mono's two products and no "No LDT support"; 32-bit `cmd.exe` reports `x86`; `int3`, single steps and hardware breakpoints raise their exceptions in 64-bit and 32-bit programs; three runs each: vkwin32probe 50/50, glprobe 29/29, d3dprobe 8/8 on OpenGL and on wined3d's Vulkan renderer, d3d12 15/15, vkd3d-proton 15/15, DXVK 3.1.1 with its fix 8/8 (6/8 in the first run, the first in that prefix after the package changed, while Wine updated it; 10 more runs 8/8), the 3.1.1 release 6/8 (DXVK's bug), audioprobe 60/60; the packaged dxvk and vkd3d_proton verbs 8/8 and 15/15, Winetricks' own `dxvk` verb (now DXVK 3.2.1) 8/8. **On bare metal**, 2026-12-11 (RenkuOS nightly 116), installed over 11.23-1: the same results, with the new prefix in 99 s, vksurfaceprobe 34/34, DXVK with its fix 8/8 in every run, every Wine module loaded from the package, and audioprobe 60/60 three times (playback through the system mixer at 192 kHz, capture from a USB audio interface); one of the packaged dxvk verb's nine d3dprobe runs drew the D3D11 window black (7/8), as one of DXVK 3.2's did on the VM before. |
 
 ### wine-11.23
 

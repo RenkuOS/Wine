@@ -8,9 +8,9 @@ HOMEPAGE="https://www.winehq.org/"
 COPYRIGHT="1993-2026 the Wine project authors"
 LICENSE="GNU LGPL v2.1"
 REVISION="1"
-SOURCE_URI="https://github.com/wine-mirror/wine/archive/refs/tags/wine-${portVersion}.tar.gz"
-CHECKSUM_SHA256="8e44c3759cf8eaf123f18b447c42afa198ffa674033408717f65f54e2ad177a6"
-SOURCE_DIR="wine-wine-${portVersion}"
+SOURCE_URI="https://github.com/wine-mirror/wine/archive/refs/tags/wine-${portVersion/\~/-}.tar.gz"
+CHECKSUM_SHA256="9b86c1338aa0ae8efb49ff337f2ea872242be76547baf5992945da9b79e2ad7a"
+SOURCE_DIR="wine-wine-${portVersion/\~/-}"
 PATCHES="wine-$portVersion.patchset"
 ADDITIONAL_FILES="wine.rdef.in"
 
@@ -183,8 +183,9 @@ INSTALL()
 	make install
 
 	# Generate the rdef
-	local MAJOR="`echo "$portVersion" | cut -d. -f1`"
-	local MIDDLE="`echo "$portVersion" | cut -d. -f2`"
+	# A release candidate's version is 12.0~rc1: the numbers are before the ~
+	local MAJOR="`echo "${portVersion%%\~*}" | cut -d. -f1`"
+	local MIDDLE="`echo "${portVersion%%\~*}" | cut -d. -f2`"
 	local LONG_INFO="$SUMMARY"
 	sed \
 		-e "s|@MAJOR@|$MAJOR|" \

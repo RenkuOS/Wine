@@ -1,4 +1,4 @@
-From 7cbf6f750b91a146cc43caa1aeea6288d726fcf8 Mon Sep 17 00:00:00 2001
+From 6619a796d10c9bcbdf8a3298c6c093be4c250b40 Mon Sep 17 00:00:00 2001
 From: X512 <danger_mail@list.ru>
 Date: Sun, 3 May 2026 11:49:20 +0200
 Subject: [PATCH 01/36] 11.8 patches
@@ -210,7 +210,7 @@ index 053bc010..efad77af 100644
      }
  
 diff --git a/dlls/ntdll/unix/server.c b/dlls/ntdll/unix/server.c
-index 1215677d..9d7f2b24 100644
+index 17848a11..77e7a270 100644
 --- a/dlls/ntdll/unix/server.c
 +++ b/dlls/ntdll/unix/server.c
 @@ -70,6 +70,9 @@
@@ -345,10 +345,10 @@ index adfab3b4..d6b0c8f1 100644
  # error Please define setting %gs for your architecture
  #endif
 diff --git a/dlls/ntdll/unix/socket.c b/dlls/ntdll/unix/socket.c
-index 37810f93..d18e4eba 100644
+index b8e11666..36ef833e 100644
 --- a/dlls/ntdll/unix/socket.c
 +++ b/dlls/ntdll/unix/socket.c
-@@ -108,6 +108,11 @@ union unix_sockaddr
+@@ -111,6 +111,11 @@ union unix_sockaddr
  #endif
  };
  
@@ -360,7 +360,7 @@ index 37810f93..d18e4eba 100644
  struct async_recv_ioctl
  {
      struct async_fileio io;
-@@ -177,7 +182,9 @@ static NTSTATUS sock_errno_to_status( int err )
+@@ -186,7 +191,9 @@ static NTSTATUS sock_errno_to_status( int err )
          case EDESTADDRREQ:      return STATUS_INVALID_CONNECTION;
          case EMSGSIZE:          return STATUS_BUFFER_OVERFLOW;
          case EPROTONOSUPPORT:
@@ -370,7 +370,7 @@ index 37810f93..d18e4eba 100644
          case EPFNOSUPPORT:
          case EAFNOSUPPORT:
          case EPROTOTYPE:        return STATUS_NOT_SUPPORTED;
-@@ -826,9 +833,12 @@ static NTSTATUS try_recv( int fd, struct async_recv_ioctl *async, ULONG_PTR *siz
+@@ -917,9 +924,12 @@ static NTSTATUS try_recv( int fd, struct async_recv_ioctl *async, ULONG_PTR *siz
      }
      hdr.msg_iov = async->iov;
      hdr.msg_iovlen = async->count;
@@ -383,7 +383,7 @@ index 37810f93..d18e4eba 100644
      while ((ret = virtual_locked_recvmsg( fd, &hdr, async->unix_flags )) < 0 && errno == EINTR);
  
      if (ret < 0)
-@@ -1946,11 +1956,16 @@ NTSTATUS sock_ioctl( HANDLE handle, HANDLE event, PIO_APC_ROUTINE apc, void *apc
+@@ -2209,11 +2219,16 @@ NTSTATUS sock_ioctl( HANDLE handle, HANDLE event, PIO_APC_ROUTINE apc, void *apc
              }
              else
              {
@@ -588,10 +588,10 @@ index d16107be..6dce1e00 100644
          case ECONNREFUSED:      return WSAECONNREFUSED;
          case ELOOP:             return WSAELOOP;
 diff --git a/include/wine/server.h b/include/wine/server.h
-index 4ebc8aaf..dfaa199b 100644
+index 7ea7d493..aa7a5951 100644
 --- a/include/wine/server.h
 +++ b/include/wine/server.h
-@@ -76,7 +76,7 @@ static inline data_size_t wine_server_reply_size( const void *reply )
+@@ -84,7 +84,7 @@ static inline data_size_t wine_server_reply_size( const void *reply )
  /* add some data to be sent along with the request */
  static inline void wine_server_add_data( void *req_ptr, const void *ptr, data_size_t size )
  {
@@ -600,7 +600,7 @@ index 4ebc8aaf..dfaa199b 100644
      if (size)
      {
          req->data[req->data_count].ptr = ptr;
-@@ -88,7 +88,7 @@ static inline void wine_server_add_data( void *req_ptr, const void *ptr, data_si
+@@ -96,7 +96,7 @@ static inline void wine_server_add_data( void *req_ptr, const void *ptr, data_si
  /* set the pointer and max size for the reply var data */
  static inline void wine_server_set_reply( void *req_ptr, void *ptr, data_size_t max_size )
  {
@@ -638,7 +638,7 @@ index a81a39db..aca57ed1 100644
  #include "ntstatus.h"
  #include "windef.h"
 diff --git a/server/fd.c b/server/fd.c
-index 7384cf0b..5edd2e59 100644
+index f87de4af..00937a48 100644
 --- a/server/fd.c
 +++ b/server/fd.c
 @@ -86,6 +86,10 @@
@@ -684,7 +684,7 @@ index 0b38e238..1b0f56ec 100644
  
  void init_signals(void)
 diff --git a/server/sock.c b/server/sock.c
-index 55a8dea9..d7fadb38 100644
+index 087e1404..85760c83 100644
 --- a/server/sock.c
 +++ b/server/sock.c
 @@ -95,6 +95,10 @@
@@ -698,7 +698,7 @@ index 55a8dea9..d7fadb38 100644
  #include "ntstatus.h"
  #include "windef.h"
  #include "winternl.h"
-@@ -1862,7 +1866,9 @@ static int get_unix_protocol( int family, int protocol )
+@@ -1872,7 +1876,9 @@ static int get_unix_protocol( int family, int protocol )
          case WS_IPPROTO_ICMPV6: return IPPROTO_ICMPV6;
          case WS_IPPROTO_IGMP: return IPPROTO_IGMP;
          case WS_IPPROTO_IP: return IPPROTO_IP;
@@ -708,7 +708,7 @@ index 55a8dea9..d7fadb38 100644
          case WS_IPPROTO_IPV6: return IPPROTO_IPV6;
          case WS_IPPROTO_RAW: return IPPROTO_RAW;
          case WS_IPPROTO_TCP: return IPPROTO_TCP;
-@@ -2392,7 +2398,9 @@ static unsigned int sock_get_error( int err )
+@@ -2406,7 +2412,9 @@ static unsigned int sock_get_error( int err )
          case EPROTOTYPE:        return WSAEPROTOTYPE;
          case ENOPROTOOPT:       return WSAENOPROTOOPT;
          case EPROTONOSUPPORT:   return WSAEPROTONOSUPPORT;
@@ -718,7 +718,7 @@ index 55a8dea9..d7fadb38 100644
          case EOPNOTSUPP:        return WSAEOPNOTSUPP;
          case EPFNOSUPPORT:      return WSAEPFNOSUPPORT;
          case EAFNOSUPPORT:      return WSAEAFNOSUPPORT;
-@@ -2408,7 +2416,9 @@ static unsigned int sock_get_error( int err )
+@@ -2422,7 +2430,9 @@ static unsigned int sock_get_error( int err )
          case EISCONN:           return WSAEISCONN;
          case ENOTCONN:          return WSAENOTCONN;
          case ESHUTDOWN:         return WSAESHUTDOWN;
@@ -728,7 +728,7 @@ index 55a8dea9..d7fadb38 100644
          case ETIMEDOUT:         return WSAETIMEDOUT;
          case ECONNREFUSED:      return WSAECONNREFUSED;
          case ELOOP:             return WSAELOOP;
-@@ -2459,7 +2469,9 @@ static int sock_get_ntstatus( int err )
+@@ -2473,7 +2483,9 @@ static int sock_get_ntstatus( int err )
          case EDESTADDRREQ:      return STATUS_INVALID_PARAMETER;
          case EMSGSIZE:          return STATUS_BUFFER_OVERFLOW;
          case EPROTONOSUPPORT:
@@ -738,7 +738,7 @@ index 55a8dea9..d7fadb38 100644
          case EPFNOSUPPORT:
          case EAFNOSUPPORT:
          case EPROTOTYPE:        return STATUS_NOT_SUPPORTED;
-@@ -4333,6 +4345,7 @@ static MIB_TCP_STATE get_tcp_socket_state( int fd )
+@@ -4348,6 +4360,7 @@ static MIB_TCP_STATE get_tcp_socket_state( int fd )
      #define tcp_info tcp_connection_info
  #endif
  
@@ -746,7 +746,7 @@ index 55a8dea9..d7fadb38 100644
      struct tcp_info info;
      socklen_t info_len = sizeof(info);
      if (getsockopt( fd, IPPROTO_TCP, TCP_INFO, &info, &info_len ) == 0)
-@@ -4340,6 +4353,7 @@ static MIB_TCP_STATE get_tcp_socket_state( int fd )
+@@ -4355,6 +4368,7 @@ static MIB_TCP_STATE get_tcp_socket_state( int fd )
  
      if (debug_level)
          fprintf( stderr, "getsockopt TCP_INFO failed: %s\n", strerror( errno ) );
@@ -772,7 +772,7 @@ index f800c0f7..ad509c18 100644
 2.47.3
 
 
-From 6c54d70eb90543ea007e8fc143b052cea3c1cfa6 Mon Sep 17 00:00:00 2001
+From 35310889beeaa80b3e02db5f1baef0846ff4b613 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 19 Jul 2026 22:04:22 +1000
 Subject: [PATCH 02/36] Run static initializers in Winelib modules on Haiku
@@ -889,7 +889,7 @@ index 88d00d1f..f4ab87b1 100644
 2.47.3
 
 
-From 2d444927b70fc18878d4010be5258f219bd3b6d5 Mon Sep 17 00:00:00 2001
+From 63b1ff99665097baa8487d9b074559592c61ee62 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 20 Jul 2026 17:47:27 +1000
 Subject: [PATCH 03/36] loader: find the loader path via find_path() on Haiku
@@ -938,7 +938,7 @@ index ca55eb11..43d5f150 100644
 2.47.3
 
 
-From fb29122cca09c231257bf14454a538e25dadafe2 Mon Sep 17 00:00:00 2001
+From f047ea645d787ac7af263b4d3ea6e250e1a45f96 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 27 Jul 2026 01:36:07 +1000
 Subject: [PATCH 04/36] dxgi: Wait for a refresh interval in
@@ -1021,7 +1021,7 @@ index e828ed0d..9690dee6 100644
 2.47.3
 
 
-From 757661bdb33762cac6bd084d9dcb93e387c21755 Mon Sep 17 00:00:00 2001
+From 19a762000084aae19ea0f4d97ccd9e0f71061698 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:24 +1000
 Subject: [PATCH 05/36] sechost: Report no failure actions in
@@ -1086,7 +1086,7 @@ index f05fd2d7..20a7fb17 100644
 2.47.3
 
 
-From d9e24d35c2b7e8092f660099917ca2e7f39e097a Mon Sep 17 00:00:00 2001
+From c265682812c350528188c04ef9e91ae744593e14 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:45 +1000
 Subject: [PATCH 06/36] msiexec, rundll32: Declare Windows 10 compatibility in
@@ -1197,7 +1197,7 @@ index 00000000..07b215a1
 2.47.3
 
 
-From 201611301a86b8b2085506923d045dc1fc1bc674 Mon Sep 17 00:00:00 2001
+From f0afe40e370a83784afd701aa985edb36d0bf8d1 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 10:50:10 +1000
 Subject: [PATCH 07/36] server: Detach asyncs from a queue before terminating
@@ -1264,7 +1264,7 @@ index ae51b2f7..691b7984 100644
 2.47.3
 
 
-From c07d565cf858e1ebeb8e519c2fff9a5fc28f444a Mon Sep 17 00:00:00 2001
+From ab06b61a7ffdd846acba17d553ddc68194a09162 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:03:38 +1000
 Subject: [PATCH 08/36] ntdll, server: Deliver signals to specific threads on
@@ -1285,7 +1285,7 @@ errno.
  2 files changed, 20 insertions(+)
 
 diff --git a/dlls/ntdll/unix/server.c b/dlls/ntdll/unix/server.c
-index 9d7f2b24..77e8f0e0 100644
+index 77e7a270..847c9f8f 100644
 --- a/dlls/ntdll/unix/server.c
 +++ b/dlls/ntdll/unix/server.c
 @@ -71,6 +71,7 @@
@@ -1296,7 +1296,7 @@ index 9d7f2b24..77e8f0e0 100644
  #define SIGIO SIGPOLL
  #endif
  
-@@ -1543,6 +1544,8 @@ static int get_unix_tid(void)
+@@ -1634,6 +1635,8 @@ static int get_unix_tid(void)
      ret = lwpid;
  #elif defined(__DragonFly__)
      ret = lwp_gettid();
@@ -1306,7 +1306,7 @@ index 9d7f2b24..77e8f0e0 100644
      return ret;
  }
 diff --git a/server/ptrace.c b/server/ptrace.c
-index 2e6d93b7..bda79d71 100644
+index d014847e..4bf2c503 100644
 --- a/server/ptrace.c
 +++ b/server/ptrace.c
 @@ -47,6 +47,17 @@
@@ -1344,7 +1344,7 @@ index 2e6d93b7..bda79d71 100644
 2.47.3
 
 
-From 5cc0a61030925fcdbb46afc79bc07225e5e17b3d Mon Sep 17 00:00:00 2001
+From ab02b80a66c0c8b5418d9784ae93ead81e0c0b99 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:12:19 +1000
 Subject: [PATCH 09/36] winegcc: Do not link with -ldl on Haiku.
@@ -1375,7 +1375,7 @@ index ad509c18..eb83446b 100644
 2.47.3
 
 
-From 31a8f59f0519a0847e886e31bb7189c846cfe972 Mon Sep 17 00:00:00 2001
+From 066df5d1b873601a1436075c94927052fea549a5 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
 Subject: [PATCH 10/36] ntdll: Support WoW64 (32-bit code) on Haiku.
@@ -1709,7 +1709,7 @@ index 0e2e8ce3..229ebdd3 100644
 2.47.3
 
 
-From 3ee8a0b4ee8bb9d96893eab94ec51b3fa331fb72 Mon Sep 17 00:00:00 2001
+From 0fd3aa517fdf831fbea1334810845bf18d0ea466 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
 Subject: [PATCH 11/36] ntdll, server: Use the xattr functions from libgnu on
@@ -1790,7 +1790,7 @@ index 0dd53951..e6cd264a 100644
  
  unicode_EXTRADEFS = -DBINDIR="\"${bindir}\"" -DDATADIR="\"${datadir}\""
 diff --git a/server/fd.c b/server/fd.c
-index 5edd2e59..aa52b9fb 100644
+index 00937a48..519d6c14 100644
 --- a/server/fd.c
 +++ b/server/fd.c
 @@ -88,7 +88,6 @@
@@ -1805,7 +1805,7 @@ index 5edd2e59..aa52b9fb 100644
 2.47.3
 
 
-From 6aea1a7f7eb54d16f26eb7c6d3bc950ad97b0b92 Mon Sep 17 00:00:00 2001
+From 7a100bc6fa735584c25e743eb38f7924031aefbb Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 16 Oct 2026 14:27:35 +1000
 Subject: [PATCH 12/36] ntdll, server: Support hardware breakpoints on Haiku.
@@ -2064,10 +2064,10 @@ index 84ad719d..c84ceb59 100644
      ctx = (CONTEXT *)((ULONG_PTR)context.Rsp & ~15) - 1;
      *ctx = context;
 diff --git a/server/thread.c b/server/thread.c
-index 986cf5d2..68820271 100644
+index 83ce8dc4..99eba4a2 100644
 --- a/server/thread.c
 +++ b/server/thread.c
-@@ -123,7 +123,13 @@ struct context
+@@ -121,7 +121,13 @@ struct context
  #define CTX_WOW     1  /* context if thread is inside WoW */
  
  /* flags for registers that always need to be set from the server side */
@@ -2085,7 +2085,7 @@ index 986cf5d2..68820271 100644
 2.47.3
 
 
-From a4a897cf8bdca006c51cefcb7a38316fc310ec8c Mon Sep 17 00:00:00 2001
+From 9976d1d6a0361c6a77e6891982ae211b588baace Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
 Subject: [PATCH 13/36] winerenku.drv: Add a native RenkuOS (Be API) graphics
@@ -3770,7 +3770,7 @@ index 00000000..8e499aee
 2.47.3
 
 
-From 4fcb2b66482c074bdb75878c9ce721c626da274e Mon Sep 17 00:00:00 2001
+From 040a89d093fdf3aaac662124de6f4394cefa62b0 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
 Subject: [PATCH 14/36] explorer: Try the RenkuOS driver first.
@@ -3809,7 +3809,7 @@ index ce70c5dd..f0956929 100644
 2.47.3
 
 
-From 0411fd5ca4ece1b459f8605fddf5026de1f75590 Mon Sep 17 00:00:00 2001
+From 114ee7eea1841e9a3a2df5ab7577491ec63d68b7 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 11:21:19 +1000
 Subject: [PATCH 15/36] winerenku.drv: Keyboard and mouse input, activation,
@@ -5316,7 +5316,7 @@ index 8e499aee..e7305319 100644
 2.47.3
 
 
-From d8a1b8f57d6a4ff0b5bd075db89c543cbc68caee Mon Sep 17 00:00:00 2001
+From d0ab50a7a2eb27112332bcab62974b477be0459f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 12:48:32 +1000
 Subject: [PATCH 16/36] winerenku.drv: Keyboard layout from the RenkuOS keymap.
@@ -6043,7 +6043,7 @@ index 665f3048..3176d6b1 100644
 2.47.3
 
 
-From 732e8ba22bac4926099bacfb4f2fb447ba823aaf Mon Sep 17 00:00:00 2001
+From 95b65b25cfa5fd8d16e346e1f19643187c6b7489 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 18:48:25 +1000
 Subject: [PATCH 17/36] winerenku.drv: Text clipboard, both ways, with
@@ -6534,7 +6534,7 @@ index 3176d6b1..fc428255 100644
 2.47.3
 
 
-From e67d8f944c4e702e838e483834029530995902e5 Mon Sep 17 00:00:00 2001
+From f0c2ea861e6ed9baee24cd40188f3f38578fd4fe Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 19:52:17 +1000
 Subject: [PATCH 18/36] winerenku.drv: OpenGL through EGL.
@@ -7744,7 +7744,7 @@ index e7305319..c1b9a0b2 100644
 2.47.3
 
 
-From e0b0ad286527da7182f78db19016cc232f085ddd Mon Sep 17 00:00:00 2001
+From 4e23cffa3dbaae2a29eeb7c61815dfe656cc398c Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 12 Nov 2026 12:36:22 +1000
 Subject: [PATCH 19/36] winerenku.drv: Show a window in a view of another
@@ -8953,7 +8953,7 @@ index c1b9a0b2..fc986d6b 100644
 2.47.3
 
 
-From f1ba2aa815b5fe5cba96ea632e01c794707cb8c0 Mon Sep 17 00:00:00 2001
+From 54e713b3a59e210057978323f6f03854e4253334 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:18 +1000
 Subject: [PATCH 20/36] winemediakit.drv: Add a Media Kit audio driver
@@ -11122,7 +11122,7 @@ index 00000000..dcb6d8f1
 2.47.3
 
 
-From 957ba4c3c4ca82ba4e8f155e59e95bbf2f65dcc3 Mon Sep 17 00:00:00 2001
+From 5f4ee1f8a7045f09bd5424bfc234f43c08f290a6 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 11:21:13 +1000
 Subject: [PATCH 21/36] winemediakit.drv: Capture through BMediaRecorder.
@@ -12079,7 +12079,7 @@ index dcb6d8f1..914f065d 100644
 2.47.3
 
 
-From 1648d2e75fea79c9d3e6b8047cae03c57ff49f20 Mon Sep 17 00:00:00 2001
+From 82d343e0315087d424587cfc64f906048f114067 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:25 +1000
 Subject: [PATCH 22/36] mmdevapi: Try the Media Kit driver first.
@@ -12126,7 +12126,7 @@ index 70eace86..e3bf759e 100644
 2.47.3
 
 
-From a08b5ccf6fcada7da0ca405ef7897891a7e98860 Mon Sep 17 00:00:00 2001
+From 6d74d20464b03087bf51f733d707f898fefd263f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 14:57:02 +1000
 Subject: [PATCH 23/36] winemediakit.drv: Lower the latency of shared streams.
@@ -12498,7 +12498,7 @@ index 914f065d..7ef59d2f 100644
 2.47.3
 
 
-From e61d4b60f7bf614e543c11a3a828be97ed735b95 Mon Sep 17 00:00:00 2001
+From 6c9026c41f3ffc86eab4e18a0f3a1a5759b3c83f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
 Subject: [PATCH 24/36] winemediakit.drv: Play exclusive streams straight to
@@ -13101,7 +13101,7 @@ index 7ef59d2f..503ca24a 100644
 2.47.3
 
 
-From f8f61dff5efed6672154d24ba54da4ad1b589808 Mon Sep 17 00:00:00 2001
+From 04e2e523f19ecffa05d92503fed8eb6c4402d251 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
 Subject: [PATCH 25/36] mmdevapi: Let winemediakit.drv take event-driven
@@ -13150,7 +13150,7 @@ index e22dae1b..e5b5fe4c 100644
 2.47.3
 
 
-From 92bf8fe5b4e41bb2f7bf63c88222b52c75e2d7c5 Mon Sep 17 00:00:00 2001
+From 92481da78866962b3562f4ff5ab6b9b2d6e692c9 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 16:50:38 +1000
 Subject: [PATCH 26/36] winemediakit.drv: Let an exclusive stream have fewer
@@ -13304,7 +13304,7 @@ index 503ca24a..48466c03 100644
 2.47.3
 
 
-From 541f0e45737831be6b08710717d88987eaac413b Mon Sep 17 00:00:00 2001
+From dd00260d904738a66e34a946d4ed9b3fb45d4c19 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
 Subject: [PATCH 27/36] server: Set thread priorities on Haiku.
@@ -13421,10 +13421,10 @@ index 00000000..cc67dd98
 +
 +#endif /* __HAIKU__ */
 diff --git a/server/thread.c b/server/thread.c
-index 68820271..ddae9943 100644
+index 99eba4a2..56f85d3b 100644
 --- a/server/thread.c
 +++ b/server/thread.c
-@@ -335,6 +335,31 @@ static void apply_thread_priority( struct thread *thread )
+@@ -333,6 +333,31 @@ static void apply_thread_priority( struct thread *thread )
      mach_port_deallocate( mach_task_self(), thread_port );
  }
  
@@ -13460,7 +13460,7 @@ index 68820271..ddae9943 100644
 2.47.3
 
 
-From b6d3a9566f6fe51826ddb952958a366feb50778f Mon Sep 17 00:00:00 2001
+From 05cc61c1e588693d9f3e8e5d008bae0bfab3a7cf Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
 Subject: [PATCH 28/36] avrt: Give MMCSS audio tasks a real-time priority on
@@ -13787,7 +13787,7 @@ index 00000000..20e14bf6
 2.47.3
 
 
-From 85ddc6f5fedbd77d712c28f998af865020cb9395 Mon Sep 17 00:00:00 2001
+From a6720c5e0f4ad766769481973cb2ce19193317d9 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
 Subject: [PATCH 29/36] winemediakit.drv: Run the event thread in the real-time
@@ -13859,7 +13859,7 @@ index 48466c03..946aa068 100644
 2.47.3
 
 
-From da4c9859db1ec372f09b6e5644c59ee3519b2ee2 Mon Sep 17 00:00:00 2001
+From 42b75bec9c6c8046105843c081f5d4215fb6e216 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 18:46:45 +1000
 Subject: [PATCH 30/36] winemediakit.drv: Fix exclusive streams whose period is
@@ -14106,7 +14106,7 @@ index 946aa068..0a018c01 100644
 2.47.3
 
 
-From 2241b34e854e2068fc7e21b991f21ea7c0f61019 Mon Sep 17 00:00:00 2001
+From 67f49c8b6d614e01eb9097e5b6f6189a40d6b102 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 09:39:54 +1000
 Subject: [PATCH 31/36] winemediakit.drv: Keep exclusive events in the card's
@@ -14413,7 +14413,7 @@ index 0a018c01..038c1755 100644
 2.47.3
 
 
-From 5d57a946d563879139804ee71c92917620b5c5aa Mon Sep 17 00:00:00 2001
+From f00ede63f08158520c445b25eeb5dc9b631c658c Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 22 Nov 2026 16:33:28 +1000
 Subject: [PATCH 32/36] dwrite: Use the DOS path of a GDI font's file in
@@ -14478,7 +14478,7 @@ index 4a4e942c..52911fa2 100644
 2.47.3
 
 
-From 4147f5ea437fda5389b04efcceb960fbd3b364f1 Mon Sep 17 00:00:00 2001
+From 102d805f6caac4c3bac5513abb3a095ee1e98448 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 21:08:04 +1000
 Subject: [PATCH 33/36] winevulkan: Add VK_RENKU_surface, unexposed.
@@ -14491,20 +14491,18 @@ command in its instance table and the extension in its lists.
 
 Khronos has registered the extension's number, 735 (Vulkan-Docs #2859,
 merged 2026-11-25), but not published its interface yet: its entry
-there is supported="disabled". Wine's pinned vk.xml (1.4.369) predates
-even that, so make_vulkan reads the extension from winevk.xml, with the
-same definition as the RenkuOS Vulkan-Headers 1.4.369 REVISION 3
-(sType 1000734000). It is unexposed, like the other platforms'
-surfaces: Windows programs do not see it.
+there is supported="disabled", and so it is in vk.xml 1.4.370, the
+version Wine pins since 12.0-rc1, together with the RENKU tag. make_vulkan
+generates nothing for a disabled extension, so it reads the extension
+from winevk.xml, with the same definition as the RenkuOS Vulkan-Headers
+1.4.369 REVISION 3 (sType 1000734000). It is unexposed, like the other
+platforms' surfaces: Windows programs do not see it. Once Khronos
+publishes the interface, the winevk.xml addition is to be dropped.
 
-A later vk.xml with Khronos' disabled entry does not conflict: make_vulkan
-run on 1.4.369's vk.xml with that entry and the RENKU tag added gives
-the committed files unchanged. Once Khronos publishes the interface,
-the winevk.xml addition is to be dropped.
-
-Generated with make_vulkan from Vulkan-Docs v1.4.369's vk.xml and
-video.xml; without the winevk.xml addition the same run reproduces the
-committed files exactly, so the generated diff is the extension alone
+Generated with make_vulkan from Vulkan-Docs v1.4.370's vk.xml and
+video.xml (v1.4.369's until Wine 11.23): the run reproduces the
+committed files, and without the winevk.xml addition it reproduces
+upstream's exactly, so the generated diff is the extension alone
 (include/wine/vulkan.h, 23 lines).
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -14515,10 +14513,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  3 files changed, 62 insertions(+), 1 deletion(-)
 
 diff --git a/dlls/winevulkan/make_vulkan b/dlls/winevulkan/make_vulkan
-index 95657298..19f26c90 100755
+index 7029827e..c16c5691 100755
 --- a/dlls/winevulkan/make_vulkan
 +++ b/dlls/winevulkan/make_vulkan
-@@ -138,11 +138,13 @@ UNEXPOSED_EXTENSIONS = {
+@@ -139,11 +139,13 @@ UNEXPOSED_EXTENSIONS = {
      "VK_KHR_wayland_surface",
      "VK_KHR_xlib_surface",
      "VK_MVK_macos_surface",
@@ -14581,7 +14579,7 @@ index 58421b06..1917ea7a 100644
 +    </extensions>
  </registry>
 diff --git a/include/wine/vulkan.h b/include/wine/vulkan.h
-index ccaafa4d..5b776a03 100644
+index 7d724b4c..0f2fdb6f 100644
 --- a/include/wine/vulkan.h
 +++ b/include/wine/vulkan.h
 @@ -49,6 +49,11 @@ typedef uint64_t VkDeviceSize;
@@ -14596,7 +14594,7 @@ index ccaafa4d..5b776a03 100644
  #ifdef __OBJC__
  @class CAMetalLayer;
  #else
-@@ -1101,6 +1106,8 @@ typedef void* VkRemoteAddressNV;
+@@ -1110,6 +1115,8 @@ typedef void* VkRemoteAddressNV;
  #define VK_QCOM_YCBCR_DEGAMMA_EXTENSION_NAME "VK_QCOM_ycbcr_degamma"
  #define VK_QCOM_YCBCR_DEGAMMA_SPEC_VERSION 1
  #define VK_QUEUE_FAMILY_EXTERNAL_KHR VK_QUEUE_FAMILY_EXTERNAL
@@ -14605,7 +14603,7 @@ index ccaafa4d..5b776a03 100644
  #define VK_SEC_PIPELINE_CACHE_INCREMENTAL_MODE_EXTENSION_NAME "VK_SEC_pipeline_cache_incremental_mode"
  #define VK_SEC_PIPELINE_CACHE_INCREMENTAL_MODE_SPEC_VERSION 1
  #define VK_SEC_THROTTLE_HINT_EXTENSION_NAME "VK_SEC_throttle_hint"
-@@ -1382,6 +1389,7 @@ typedef VkFlags VkShaderModuleCreateFlags;
+@@ -1391,6 +1398,7 @@ typedef VkFlags VkShaderModuleCreateFlags;
  typedef VkFlags VkSubgroupFeatureFlags;
  typedef VkFlags VkSubmitFlags;
  typedef VkSubmitFlags VkSubmitFlagsKHR;
@@ -14613,7 +14611,7 @@ index ccaafa4d..5b776a03 100644
  typedef VkFlags VkSwapchainCreateFlagsKHR;
  typedef VkFlags VkTileShadingRenderPassFlagsQCOM;
  typedef VkFlags VkToolPurposeFlags;
-@@ -7055,6 +7063,7 @@ typedef enum VkStructureType
+@@ -7076,6 +7084,7 @@ typedef enum VkStructureType
      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HDR_SMPTE_ST_209450_FEATURES_GOOGLE = 1000718000,
      VK_STRUCTURE_TYPE_HDR_SMPTE_ST_209450_GOOGLE = 1000718001,
      VK_STRUCTURE_TYPE_SURFACE_CAPABILITIES_HDR_SMPTE_ST_209450_GOOGLE = 1000718002,
@@ -14621,7 +14619,7 @@ index ccaafa4d..5b776a03 100644
      VK_STRUCTURE_TYPE_MAX_ENUM = 0x7fffffff,
      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VARIABLE_POINTER_FEATURES = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VARIABLE_POINTERS_FEATURES,
      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETER_FEATURES = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETERS_FEATURES,
-@@ -20238,6 +20247,14 @@ typedef struct VkSurfaceCapabilitiesPresentWait2KHR
+@@ -20288,6 +20297,14 @@ typedef struct VkSurfaceCapabilitiesPresentWait2KHR
      VkBool32 presentWait2Supported;
  } VkSurfaceCapabilitiesPresentWait2KHR;
  
@@ -14636,7 +14634,7 @@ index ccaafa4d..5b776a03 100644
  typedef struct VkSurfaceFormat2KHR
  {
      VkStructureType sType;
-@@ -21772,6 +21789,7 @@ typedef VkResult (VKAPI_PTR *PFN_vkCreateSemaphore)(VkDevice device, const VkSem
+@@ -21833,6 +21850,7 @@ typedef VkResult (VKAPI_PTR *PFN_vkCreateSemaphore)(VkDevice device, const VkSem
  typedef VkResult (VKAPI_PTR *PFN_vkCreateShaderInstrumentationARM)(VkDevice device, const VkShaderInstrumentationCreateInfoARM *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkShaderInstrumentationARM *pInstrumentation);
  typedef VkResult (VKAPI_PTR *PFN_vkCreateShaderModule)(VkDevice device, const VkShaderModuleCreateInfo *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkShaderModule *pShaderModule);
  typedef VkResult (VKAPI_PTR *PFN_vkCreateShadersEXT)(VkDevice device, uint32_t createInfoCount, const VkShaderCreateInfoEXT *pCreateInfos, const VkAllocationCallbacks *pAllocator, VkShaderEXT *pShaders);
@@ -14644,7 +14642,7 @@ index ccaafa4d..5b776a03 100644
  typedef VkResult (VKAPI_PTR *PFN_vkCreateSwapchainKHR)(VkDevice device, const VkSwapchainCreateInfoKHR *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkSwapchainKHR *pSwapchain);
  typedef VkResult (VKAPI_PTR *PFN_vkCreateTensorARM)(VkDevice device, const VkTensorCreateInfoARM *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkTensorARM *pTensor);
  typedef VkResult (VKAPI_PTR *PFN_vkCreateTensorViewARM)(VkDevice device, const VkTensorViewCreateInfoARM *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkTensorViewARM *pView);
-@@ -22536,6 +22554,7 @@ VkResult VKAPI_CALL vkCreateSemaphore(VkDevice device, const VkSemaphoreCreateIn
+@@ -22600,6 +22618,7 @@ VkResult VKAPI_CALL vkCreateSemaphore(VkDevice device, const VkSemaphoreCreateIn
  VkResult VKAPI_CALL vkCreateShaderInstrumentationARM(VkDevice device, const VkShaderInstrumentationCreateInfoARM *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkShaderInstrumentationARM *pInstrumentation);
  VkResult VKAPI_CALL vkCreateShaderModule(VkDevice device, const VkShaderModuleCreateInfo *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkShaderModule *pShaderModule);
  VkResult VKAPI_CALL vkCreateShadersEXT(VkDevice device, uint32_t createInfoCount, const VkShaderCreateInfoEXT *pCreateInfos, const VkAllocationCallbacks *pAllocator, VkShaderEXT *pShaders);
@@ -14652,7 +14650,7 @@ index ccaafa4d..5b776a03 100644
  VkResult VKAPI_CALL vkCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateInfoKHR *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkSwapchainKHR *pSwapchain);
  VkResult VKAPI_CALL vkCreateTensorARM(VkDevice device, const VkTensorCreateInfoARM *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkTensorARM *pTensor);
  VkResult VKAPI_CALL vkCreateTensorViewARM(VkDevice device, const VkTensorViewCreateInfoARM *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkTensorViewARM *pView);
-@@ -23990,6 +24009,7 @@ VkResult VKAPI_CALL vkWriteSamplerDescriptorsEXT(VkDevice device, uint32_t sampl
+@@ -24060,6 +24079,7 @@ VkResult VKAPI_CALL vkWriteSamplerDescriptorsEXT(VkDevice device, uint32_t sampl
      USE_VK_FUNC(vkCreateHeadlessSurfaceEXT) \
      USE_VK_FUNC(vkCreateMacOSSurfaceMVK) \
      USE_VK_FUNC(vkCreateMetalSurfaceEXT) \
@@ -14660,7 +14658,7 @@ index ccaafa4d..5b776a03 100644
      USE_VK_FUNC(vkCreateWaylandSurfaceKHR) \
      USE_VK_FUNC(vkCreateWin32SurfaceKHR) \
      USE_VK_FUNC(vkCreateXlibSurfaceKHR) \
-@@ -24092,6 +24112,7 @@ VkResult VKAPI_CALL vkWriteSamplerDescriptorsEXT(VkDevice device, uint32_t sampl
+@@ -24163,6 +24183,7 @@ VkResult VKAPI_CALL vkWriteSamplerDescriptorsEXT(VkDevice device, uint32_t sampl
      USE_VK_EXT(VK_EXT_metal_surface) \
      USE_VK_EXT(VK_KHR_wayland_surface) \
      USE_VK_EXT(VK_KHR_xlib_surface) \
@@ -14673,7 +14671,7 @@ index ccaafa4d..5b776a03 100644
 2.47.3
 
 
-From f1dd4b4fc35bcc046ea98bc9c87c8624812d01f1 Mon Sep 17 00:00:00 2001
+From da8562fc9e699d780187245fea2a3bb36768ef18 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 21:43:57 +1000
 Subject: [PATCH 34/36] winerenku.drv: Vulkan surfaces through
@@ -15541,7 +15539,7 @@ index fc986d6b..66036952 100644
 2.47.3
 
 
-From 230f09ecce1fd505a5dc40aba16f298ad2b1e3e7 Mon Sep 17 00:00:00 2001
+From 61e7e7892d2637f2096bf6e36460def8c41535b1 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 26 Nov 2026 10:53:03 +1000
 Subject: [PATCH 35/36] winerenku.drv: Take a window's driver messages only
@@ -15636,7 +15634,7 @@ index f2565ad8..0b08a96e 100644
 2.47.3
 
 
-From c6b729cc69258515aa5a8d2c2998a891ad688192 Mon Sep 17 00:00:00 2001
+From 3cfe4f72568d7c7d0ebd4a28c48ef0e857bb1134 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 30 Nov 2026 22:11:36 +1000
 Subject: [PATCH 36/36] loader, wine: RTLD_NODELETE is 0 on RenkuOS.
