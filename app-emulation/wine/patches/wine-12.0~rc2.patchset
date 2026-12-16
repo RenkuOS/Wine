@@ -1,7 +1,7 @@
-From 6619a796d10c9bcbdf8a3298c6c093be4c250b40 Mon Sep 17 00:00:00 2001
+From 22d74d91487f3dc87194eb65b17181bfaffd2c9d Mon Sep 17 00:00:00 2001
 From: X512 <danger_mail@list.ru>
 Date: Sun, 3 May 2026 11:49:20 +0200
-Subject: [PATCH 01/36] 11.8 patches
+Subject: [PATCH 01/40] 11.8 patches
 
 [rations: rebased onto wine-11.19. system.c: kept upstream's new <assert.h> include alongside the Haiku OS.h block. signal_x86_64.c: dropped the comment-only //#ifndef/#endif pair around usr1_handler, which upstream rewrote (new !data->teb branch); no functional change. thread.c: also renamed spawn_thread around the OS.h include, since 11.19 adds a static spawn_thread() that clashes with Haiku's.]
 
@@ -224,7 +224,7 @@ index 17848a11..77e7a270 100644
  #include "ntstatus.h"
  #include "windef.h"
 diff --git a/dlls/ntdll/unix/signal_x86_64.c b/dlls/ntdll/unix/signal_x86_64.c
-index adfab3b4..d6b0c8f1 100644
+index a5a6e54a..ce1c49e5 100644
 --- a/dlls/ntdll/unix/signal_x86_64.c
 +++ b/dlls/ntdll/unix/signal_x86_64.c
 @@ -75,6 +75,20 @@
@@ -318,7 +318,7 @@ index adfab3b4..d6b0c8f1 100644
      RIP_sig(sigcontext) = (ULONG_PTR)pKiUserExceptionDispatcher;
      RSP_sig(sigcontext) = (ULONG_PTR)stack;
      /* clear single-step, direction, and align check flag */
-@@ -1902,6 +1951,7 @@ static inline BOOL handle_interrupt( struct thread_data *data, ucontext_t *sigco
+@@ -1903,6 +1952,7 @@ static inline BOOL handle_interrupt( struct thread_data *data, ucontext_t *sigco
      case 0x2c:
          rec->ExceptionCode = STATUS_ASSERTION_FAILURE;
          break;
@@ -326,7 +326,7 @@ index adfab3b4..d6b0c8f1 100644
      case 0x2d:
          if (CS_sig(sigcontext) == cs64_sel)
          {
-@@ -1922,6 +1972,7 @@ static inline BOOL handle_interrupt( struct thread_data *data, ucontext_t *sigco
+@@ -1923,6 +1973,7 @@ static inline BOOL handle_interrupt( struct thread_data *data, ucontext_t *sigco
          rec->NumberParameters = 1;
          rec->ExceptionInformation[0] = context->Rax;
          break;
@@ -334,7 +334,7 @@ index adfab3b4..d6b0c8f1 100644
      case 0x2e:
          if (CS_sig(sigcontext) != cs64_sel)
          {
-@@ -2896,6 +2947,9 @@ void init_syscall_frame( LPTHREAD_START_ROUTINE entry, void *arg, TEB *teb )
+@@ -2898,6 +2949,9 @@ void init_syscall_frame( LPTHREAD_START_ROUTINE entry, void *arg, TEB *teb )
      sysarch( X86_64_SET_GSBASE, &teb );
  #elif defined (__APPLE__)
      thread_data->pthread_teb = mac_thread_gsbase();
@@ -401,7 +401,7 @@ index b8e11666..36ef833e 100644
                  *(int *)out_buffer = !value;
              }
 diff --git a/dlls/ntdll/unix/system.c b/dlls/ntdll/unix/system.c
-index 83084b89..0e2e8ce3 100644
+index a6854ece..af6e579c 100644
 --- a/dlls/ntdll/unix/system.c
 +++ b/dlls/ntdll/unix/system.c
 @@ -25,6 +25,12 @@
@@ -470,7 +470,7 @@ index 23e2263e..7e89ee99 100644
      static int once;
      if (!once++) FIXME("not implemented on this platform\n");
 diff --git a/dlls/ntdll/unix/virtual.c b/dlls/ntdll/unix/virtual.c
-index b2df50ab..382abf92 100644
+index 8faaac8b..5daaf0a3 100644
 --- a/dlls/ntdll/unix/virtual.c
 +++ b/dlls/ntdll/unix/virtual.c
 @@ -24,6 +24,17 @@
@@ -537,7 +537,7 @@ index b2df50ab..382abf92 100644
  
  /***********************************************************************
   *           get_builtin_so_handle
-@@ -4355,6 +4405,7 @@ NTSTATUS virtual_alloc_thread_stack( INITIAL_TEB *stack, ULONG_PTR limit_low, UL
+@@ -4356,6 +4406,7 @@ NTSTATUS virtual_alloc_thread_stack( INITIAL_TEB *stack, ULONG_PTR limit_low, UL
  
      if (!reserve_size) reserve_size = main_image_info.MaximumStackSize;
      if (!commit_size) commit_size = main_image_info.CommittedStackSize;
@@ -772,10 +772,10 @@ index f800c0f7..ad509c18 100644
 2.47.3
 
 
-From 35310889beeaa80b3e02db5f1baef0846ff4b613 Mon Sep 17 00:00:00 2001
+From 70a5eba26160c6f48dd434f19cad12f2a30f7b02 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 19 Jul 2026 22:04:22 +1000
-Subject: [PATCH 02/36] Run static initializers in Winelib modules on Haiku
+Subject: [PATCH 02/40] Run static initializers in Winelib modules on Haiku
 
 Haikus libroot has neither dladdr1() nor dlinfo(), so __wine_init_so_dll()
 compiled to an empty function and no static constructor in any Winelib module
@@ -889,10 +889,10 @@ index 88d00d1f..f4ab87b1 100644
 2.47.3
 
 
-From 63b1ff99665097baa8487d9b074559592c61ee62 Mon Sep 17 00:00:00 2001
+From de2aa904665a8a659e8ac24f84afc041baab08b6 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 20 Jul 2026 17:47:27 +1000
-Subject: [PATCH 03/36] loader: find the loader path via find_path() on Haiku
+Subject: [PATCH 03/40] loader: find the loader path via find_path() on Haiku
 
 Haiku has no /proc, so get_self_exe() returned NULL and the loader fell
 back to resolving argv[0]. That works for any invocation carrying a
@@ -938,10 +938,10 @@ index ca55eb11..43d5f150 100644
 2.47.3
 
 
-From f047ea645d787ac7af263b4d3ea6e250e1a45f96 Mon Sep 17 00:00:00 2001
+From a6b3d958f60b86121787d6dda7dc145975ad0cfd Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 27 Jul 2026 01:36:07 +1000
-Subject: [PATCH 04/36] dxgi: Wait for a refresh interval in
+Subject: [PATCH 04/40] dxgi: Wait for a refresh interval in
  IDXGIOutput::WaitForVBlank().
 
 WaitForVBlank() printed a FIXME and returned E_NOTIMPL immediately,
@@ -1021,10 +1021,10 @@ index e828ed0d..9690dee6 100644
 2.47.3
 
 
-From 19a762000084aae19ea0f4d97ccd9e0f71061698 Mon Sep 17 00:00:00 2001
+From c49e8686d8542ba3d8edfaa70799cce2aa32e232 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:24 +1000
-Subject: [PATCH 05/36] sechost: Report no failure actions in
+Subject: [PATCH 05/40] sechost: Report no failure actions in
  QueryServiceConfig2W.
 
 services.exe doesn't keep a service's failure actions: ChangeServiceConfig2W accepts them with a
@@ -1086,10 +1086,10 @@ index f05fd2d7..20a7fb17 100644
 2.47.3
 
 
-From c265682812c350528188c04ef9e91ae744593e14 Mon Sep 17 00:00:00 2001
+From c571c5c19f0344a570288e7c0987befac4b1076b Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:45 +1000
-Subject: [PATCH 06/36] msiexec, rundll32: Declare Windows 10 compatibility in
+Subject: [PATCH 06/40] msiexec, rundll32: Declare Windows 10 compatibility in
  their manifests.
 
 Windows 8.1 and later report Windows 8 (6.2) to a program whose manifest doesn't list the newer
@@ -1197,10 +1197,10 @@ index 00000000..07b215a1
 2.47.3
 
 
-From f0afe40e370a83784afd701aa985edb36d0bf8d1 Mon Sep 17 00:00:00 2001
+From 9510f064790ebc955da99f3102229dc608e305dc Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 10:50:10 +1000
-Subject: [PATCH 07/36] server: Detach asyncs from a queue before terminating
+Subject: [PATCH 07/40] server: Detach asyncs from a queue before terminating
  them in free_async_queue().
 
 free_async_queue() terminated each async while it was still linked into
@@ -1264,10 +1264,10 @@ index ae51b2f7..691b7984 100644
 2.47.3
 
 
-From ab06b61a7ffdd846acba17d553ddc68194a09162 Mon Sep 17 00:00:00 2001
+From ad274b95a93857a4894709a35d65dc2763a17323 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:03:38 +1000
-Subject: [PATCH 08/36] ntdll, server: Deliver signals to specific threads on
+Subject: [PATCH 08/40] ntdll, server: Deliver signals to specific threads on
  Haiku.
 
 get_unix_tid() had no Haiku branch and returned -1, so the server could
@@ -1344,10 +1344,10 @@ index d014847e..4bf2c503 100644
 2.47.3
 
 
-From ab02b80a66c0c8b5418d9784ae93ead81e0c0b99 Mon Sep 17 00:00:00 2001
+From 4eeb7cb7da5eb5635f97ebd1cbf25993a8153365 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:12:19 +1000
-Subject: [PATCH 09/36] winegcc: Do not link with -ldl on Haiku.
+Subject: [PATCH 09/40] winegcc: Do not link with -ldl on Haiku.
 
 Haiku provides dlopen() and friends in libroot and ships no libdl, so
 every Winelib link failed unless an empty libdl.a was put in place by
@@ -1375,10 +1375,10 @@ index ad509c18..eb83446b 100644
 2.47.3
 
 
-From 066df5d1b873601a1436075c94927052fea549a5 Mon Sep 17 00:00:00 2001
+From de9f68cfd0a0264cfe3586697549681137deab96 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
-Subject: [PATCH 10/36] ntdll: Support WoW64 (32-bit code) on Haiku.
+Subject: [PATCH 10/40] ntdll: Support WoW64 (32-bit code) on Haiku.
 
 32-bit Windows code needs a 32-bit code selector and a per-thread %fs
 segment whose base is the 32-bit TEB. Stock Haiku has neither an LDT nor
@@ -1421,7 +1421,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  2 files changed, 108 insertions(+), 18 deletions(-)
 
 diff --git a/dlls/ntdll/unix/signal_x86_64.c b/dlls/ntdll/unix/signal_x86_64.c
-index d6b0c8f1..84ad719d 100644
+index ce1c49e5..d17ef9c1 100644
 --- a/dlls/ntdll/unix/signal_x86_64.c
 +++ b/dlls/ntdll/unix/signal_x86_64.c
 @@ -87,6 +87,19 @@ extern void _thread_set_tsd_base(uint64_t);
@@ -1514,7 +1514,7 @@ index d6b0c8f1..84ad719d 100644
                     "movb $1,0x340(%r13)\n\t"   /* amd64_thread_data()->syscall_dispatch */
                     "movw 0x338(%r13),%ax\n"    /* amd64_thread_data()->fs */
                     "testw %ax,%ax\n\t"
-@@ -1951,7 +1964,6 @@ static inline BOOL handle_interrupt( struct thread_data *data, ucontext_t *sigco
+@@ -1952,7 +1965,6 @@ static inline BOOL handle_interrupt( struct thread_data *data, ucontext_t *sigco
      case 0x2c:
          rec->ExceptionCode = STATUS_ASSERTION_FAILURE;
          break;
@@ -1522,7 +1522,7 @@ index d6b0c8f1..84ad719d 100644
      case 0x2d:
          if (CS_sig(sigcontext) == cs64_sel)
          {
-@@ -1972,7 +1984,6 @@ static inline BOOL handle_interrupt( struct thread_data *data, ucontext_t *sigco
+@@ -1973,7 +1985,6 @@ static inline BOOL handle_interrupt( struct thread_data *data, ucontext_t *sigco
          rec->NumberParameters = 1;
          rec->ExceptionInformation[0] = context->Rax;
          break;
@@ -1530,7 +1530,7 @@ index d6b0c8f1..84ad719d 100644
      case 0x2e:
          if (CS_sig(sigcontext) != cs64_sel)
          {
-@@ -2252,6 +2263,9 @@ static inline BOOL check_invalid_gsbase( struct thread_data *data, ucontext_t *u
+@@ -2254,6 +2265,9 @@ static inline BOOL check_invalid_gsbase( struct thread_data *data, ucontext_t *u
      amd64_get_gsbase( (void**)&cur_gsbase );
  #elif defined(__NetBSD__)
      sysarch( X86_64_GET_GSBASE, &cur_gsbase );
@@ -1540,7 +1540,7 @@ index d6b0c8f1..84ad719d 100644
  #elif defined(__APPLE__)
      /* init_handler() has already reset GSBASE, we can't determine what it was before the signal */
  #endif
-@@ -2313,6 +2327,8 @@ static inline BOOL check_invalid_gsbase( struct thread_data *data, ucontext_t *u
+@@ -2315,6 +2329,8 @@ static inline BOOL check_invalid_gsbase( struct thread_data *data, ucontext_t *u
      amd64_set_gsbase( data->teb );
  #elif defined(__NetBSD__)
      sysarch( X86_64_SET_GSBASE, &data->teb );
@@ -1549,7 +1549,7 @@ index d6b0c8f1..84ad719d 100644
  #elif defined(__APPLE__)
      /* leave_handler() will set GSBASE to the TEB */
  #endif
-@@ -2715,6 +2731,19 @@ void ldt_set_entry( WORD sel, LDT_ENTRY entry )
+@@ -2717,6 +2733,19 @@ void ldt_set_entry( WORD sel, LDT_ENTRY entry )
          perror("i386_set_ldt");
          exit(1);
      }
@@ -1569,7 +1569,7 @@ index d6b0c8f1..84ad719d 100644
  #else
      fprintf( stderr, "No LDT support on this platform\n" );
      exit(1);
-@@ -2859,6 +2888,8 @@ void signal_init_process( TEB *teb )
+@@ -2861,6 +2890,8 @@ void signal_init_process( TEB *teb )
          cs32_sel = ldt_alloc_entry( ldt_make_cs32_entry() );
  #elif defined(__FreeBSD__)
          cs32_sel = GSEL(GUCODE32_SEL, SEL_UPL);
@@ -1578,7 +1578,7 @@ index d6b0c8f1..84ad719d 100644
  #endif
      }
  
-@@ -3054,6 +3085,19 @@ __ASM_GLOBAL_FUNC( signal_start_thread,
+@@ -3056,6 +3087,19 @@ __ASM_GLOBAL_FUNC( signal_start_thread,
                     "jmp " __ASM_LOCAL_LABEL("__wine_syscall_dispatcher_return") )
  
  
@@ -1598,7 +1598,7 @@ index d6b0c8f1..84ad719d 100644
  /***********************************************************************
   *           __wine_syscall_dispatcher
   */
-@@ -3183,6 +3227,24 @@ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher,
+@@ -3197,6 +3241,24 @@ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher,
                     "popq %r8\n\t"
                     "leaq -0x98(%rbp),%rcx\n"
                     "2:\n\t"
@@ -1623,7 +1623,7 @@ index d6b0c8f1..84ad719d 100644
  #elif defined __APPLE__
                     "movq 0x320(%r13),%rdi\n\t"     /* amd64_thread_data()->pthread_teb */
                     "xorl %esi,%esi\n\t"
-@@ -3229,15 +3291,19 @@ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher,
+@@ -3243,15 +3305,19 @@ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher,
                     __ASM_CFI(".cfi_remember_state\n\t")
                     __ASM_CFI_CFA_IS_AT2(rcx, 0xa8, 0x01) /* frame->syscall_cfa */
                     "leaq 0x70(%rcx),%rsp\n\t"      /* %rsp > frame means no longer inside syscall */
@@ -1645,7 +1645,7 @@ index d6b0c8f1..84ad719d 100644
                     "movw %dx,%ss\n\t"
  # endif
                     "1:\n\t"
-@@ -3499,6 +3565,24 @@ __ASM_GLOBAL_FUNC( __wine_unix_call_dispatcher,
+@@ -3513,6 +3579,24 @@ __ASM_GLOBAL_FUNC( __wine_unix_call_dispatcher,
                     "popq %r9\n\t"
                     "popq %r8\n\t"
                     "2:\n\t"
@@ -1670,7 +1670,7 @@ index d6b0c8f1..84ad719d 100644
  #elif defined __APPLE__
                     "movq 0x320(%r13),%rdi\n\t"     /* amd64_thread_data()->pthread_teb */
                     "xorl %esi,%esi\n\t"
-@@ -3525,15 +3609,19 @@ __ASM_GLOBAL_FUNC( __wine_unix_call_dispatcher,
+@@ -3539,15 +3623,19 @@ __ASM_GLOBAL_FUNC( __wine_unix_call_dispatcher,
                     /* switch to user stack */
                     "movq 0x88(%rcx),%rsp\n\t"
                     __ASM_CFI(".cfi_restore_state\n\t")
@@ -1693,7 +1693,7 @@ index d6b0c8f1..84ad719d 100644
  # endif
                     "1:\n\t"
 diff --git a/dlls/ntdll/unix/system.c b/dlls/ntdll/unix/system.c
-index 0e2e8ce3..229ebdd3 100644
+index af6e579c..eb8ad29b 100644
 --- a/dlls/ntdll/unix/system.c
 +++ b/dlls/ntdll/unix/system.c
 @@ -590,6 +590,8 @@ void init_shared_data_cpuinfo( KUSER_SHARED_DATA *data )
@@ -1709,10 +1709,10 @@ index 0e2e8ce3..229ebdd3 100644
 2.47.3
 
 
-From 0fd3aa517fdf831fbea1334810845bf18d0ea466 Mon Sep 17 00:00:00 2001
+From 139f5b42f363903e65aafcc5cc7c05ee68402fcf Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
-Subject: [PATCH 11/36] ntdll, server: Use the xattr functions from libgnu on
+Subject: [PATCH 11/40] ntdll, server: Use the xattr functions from libgnu on
  Haiku.
 
 The Haiku port disabled HAVE_SYS_XATTR_H in ntdll and the server. Wine
@@ -1805,10 +1805,10 @@ index 00937a48..519d6c14 100644
 2.47.3
 
 
-From 7a100bc6fa735584c25e743eb38f7924031aefbb Mon Sep 17 00:00:00 2001
+From fc8a003a4486ae25d988370429aeaccab3f595ac Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 16 Oct 2026 14:27:35 +1000
-Subject: [PATCH 12/36] ntdll, server: Support hardware breakpoints on Haiku.
+Subject: [PATCH 12/40] ntdll, server: Support hardware breakpoints on Haiku.
 
 Copy protection such as PACE (iLok) sets Dr0-Dr3 and Dr7 on its own
 threads with SetThreadContext and expects EXCEPTION_SINGLE_STEP when a
@@ -1842,7 +1842,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  2 files changed, 121 insertions(+)
 
 diff --git a/dlls/ntdll/unix/signal_x86_64.c b/dlls/ntdll/unix/signal_x86_64.c
-index 84ad719d..c84ceb59 100644
+index d17ef9c1..8437cc45 100644
 --- a/dlls/ntdll/unix/signal_x86_64.c
 +++ b/dlls/ntdll/unix/signal_x86_64.c
 @@ -100,6 +100,15 @@ struct thread_ldt_entry
@@ -2008,7 +2008,7 @@ index 84ad719d..c84ceb59 100644
          }
          if (!(needed_flags & ~CONTEXT_I386_DEBUG_REGISTERS)) return ret;
      }
-@@ -2453,11 +2539,20 @@ static void trap_handler( int signal, siginfo_t *siginfo, void *_sigcontext )
+@@ -2455,11 +2541,20 @@ static void trap_handler( int signal, siginfo_t *siginfo, void *_sigcontext )
           * and only do a server call if there is any hw bp enabled. */
          if (!(context.c.EFlags & 0x100) || (context.c.Dr7 & 0xff))
          {
@@ -2029,7 +2029,7 @@ index 84ad719d..c84ceb59 100644
          }
          context.c.EFlags &= ~0x100;  /* clear single-step flag */
          break;
-@@ -2638,6 +2733,10 @@ static void usr1_handler( int signal, siginfo_t *siginfo, void *_sigcontext )
+@@ -2640,6 +2735,10 @@ static void usr1_handler( int signal, siginfo_t *siginfo, void *_sigcontext )
              frame->eflags = 0x200;
              fixup_frame_fpu_state( frame, sigcontext );
          }
@@ -2040,7 +2040,7 @@ index 84ad719d..c84ceb59 100644
          NtGetContextThread( GetCurrentThread(), &context->c );
          if (xstate_extended_features)
          {
-@@ -3020,6 +3119,22 @@ void init_syscall_frame( LPTHREAD_START_ROUTINE entry, void *arg, TEB *teb )
+@@ -3022,6 +3121,22 @@ void init_syscall_frame( LPTHREAD_START_ROUTINE entry, void *arg, TEB *teb )
      }
  
      if (data->suspend) wait_suspend( &context );
@@ -2064,7 +2064,7 @@ index 84ad719d..c84ceb59 100644
      ctx = (CONTEXT *)((ULONG_PTR)context.Rsp & ~15) - 1;
      *ctx = context;
 diff --git a/server/thread.c b/server/thread.c
-index 83ce8dc4..99eba4a2 100644
+index 861433f9..aed37f2a 100644
 --- a/server/thread.c
 +++ b/server/thread.c
 @@ -121,7 +121,13 @@ struct context
@@ -2085,10 +2085,10 @@ index 83ce8dc4..99eba4a2 100644
 2.47.3
 
 
-From 9976d1d6a0361c6a77e6891982ae211b588baace Mon Sep 17 00:00:00 2001
+From 61e0683f6f74b2d136863557eddd3114c746e8b0 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
-Subject: [PATCH 13/36] winerenku.drv: Add a native RenkuOS (Be API) graphics
+Subject: [PATCH 13/40] winerenku.drv: Add a native RenkuOS (Be API) graphics
  driver.
 
 Every Wine port for Haiku-family systems draws through winewayland.drv,
@@ -3770,10 +3770,10 @@ index 00000000..8e499aee
 2.47.3
 
 
-From 040a89d093fdf3aaac662124de6f4394cefa62b0 Mon Sep 17 00:00:00 2001
+From c144cbc4522a138a5bbd375e441a31c6d7227b8f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
-Subject: [PATCH 14/36] explorer: Try the RenkuOS driver first.
+Subject: [PATCH 14/40] explorer: Try the RenkuOS driver first.
 
 explorer picks the graphics driver from default_driver when the prefix
 sets none. Put "renku" (winerenku.drv) at its head.
@@ -3809,10 +3809,10 @@ index ce70c5dd..f0956929 100644
 2.47.3
 
 
-From 114ee7eea1841e9a3a2df5ab7577491ec63d68b7 Mon Sep 17 00:00:00 2001
+From 6ffc2a379dbc411b4f63979e32fb174901e0cd38 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 11:21:19 +1000
-Subject: [PATCH 15/36] winerenku.drv: Keyboard and mouse input, activation,
+Subject: [PATCH 15/40] winerenku.drv: Keyboard and mouse input, activation,
  and the decorator.
 
 The first stage drew windows but took no input, and its windows could
@@ -5316,10 +5316,10 @@ index 8e499aee..e7305319 100644
 2.47.3
 
 
-From d0ab50a7a2eb27112332bcab62974b477be0459f Mon Sep 17 00:00:00 2001
+From cd4b559b6b46f010edcd1e4fe45edd65b0774db3 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 12:48:32 +1000
-Subject: [PATCH 16/36] winerenku.drv: Keyboard layout from the RenkuOS keymap.
+Subject: [PATCH 16/40] winerenku.drv: Keyboard layout from the RenkuOS keymap.
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -6043,10 +6043,10 @@ index 665f3048..3176d6b1 100644
 2.47.3
 
 
-From 95b65b25cfa5fd8d16e346e1f19643187c6b7489 Mon Sep 17 00:00:00 2001
+From 84f716c5f656baa07d53b8a99b30c5e0d69228c0 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 18:48:25 +1000
-Subject: [PATCH 17/36] winerenku.drv: Text clipboard, both ways, with
+Subject: [PATCH 17/40] winerenku.drv: Text clipboard, both ways, with
  RenkuOS's.
 
 Wine's clipboard and RenkuOS's system clipboard were separate: text
@@ -6534,10 +6534,10 @@ index 3176d6b1..fc428255 100644
 2.47.3
 
 
-From f0c2ea861e6ed9baee24cd40188f3f38578fd4fe Mon Sep 17 00:00:00 2001
+From 502c8a3723c61e4d679547fe1645e059308d36ba Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 19:52:17 +1000
-Subject: [PATCH 18/36] winerenku.drv: OpenGL through EGL.
+Subject: [PATCH 18/40] winerenku.drv: OpenGL through EGL.
 
 The driver had no OpenGL, and wined3d, and with it every Direct3D
 program, could not create a device: plug-in editors that draw with GL
@@ -7744,10 +7744,10 @@ index e7305319..c1b9a0b2 100644
 2.47.3
 
 
-From 4e23cffa3dbaae2a29eeb7c61815dfe656cc398c Mon Sep 17 00:00:00 2001
+From 0bd3ce51f5320ba0049572edc284703df01e0c1f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 12 Nov 2026 12:36:22 +1000
-Subject: [PATCH 19/36] winerenku.drv: Show a window in a view of another
+Subject: [PATCH 19/40] winerenku.drv: Show a window in a view of another
  program.
 
 A plug-in host shows a bridged Windows plug-in's editor inside its own
@@ -8953,10 +8953,10 @@ index c1b9a0b2..fc986d6b 100644
 2.47.3
 
 
-From 54e713b3a59e210057978323f6f03854e4253334 Mon Sep 17 00:00:00 2001
+From c99d7ade6a2ae8ffa2fcc0cd2ebb0fe6adcfd1c1 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:18 +1000
-Subject: [PATCH 20/36] winemediakit.drv: Add a Media Kit audio driver
+Subject: [PATCH 20/40] winemediakit.drv: Add a Media Kit audio driver
  (playback).
 
 The only audio driver the RenkuOS port builds is wineoss, and it needs OSS
@@ -11122,10 +11122,10 @@ index 00000000..dcb6d8f1
 2.47.3
 
 
-From 5f4ee1f8a7045f09bd5424bfc234f43c08f290a6 Mon Sep 17 00:00:00 2001
+From 7d29e8be7232ffd2039eacfea2a8bc211850906a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 11:21:13 +1000
-Subject: [PATCH 21/36] winemediakit.drv: Capture through BMediaRecorder.
+Subject: [PATCH 21/40] winemediakit.drv: Capture through BMediaRecorder.
 
 The driver offered no capture endpoint, so programs that record (voice
 chat, tuners, recorders) found no microphone.
@@ -12079,10 +12079,10 @@ index dcb6d8f1..914f065d 100644
 2.47.3
 
 
-From 82d343e0315087d424587cfc64f906048f114067 Mon Sep 17 00:00:00 2001
+From e43379680c1bd772cafd8acb392d6ef41c8ad58a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:25 +1000
-Subject: [PATCH 22/36] mmdevapi: Try the Media Kit driver first.
+Subject: [PATCH 22/40] mmdevapi: Try the Media Kit driver first.
 
 mmdevapi picks the audio driver from default_list when the prefix sets
 none (HKCU\Software\Wine\Drivers, Audio). Put "mediakit"
@@ -12126,10 +12126,10 @@ index 70eace86..e3bf759e 100644
 2.47.3
 
 
-From 6d74d20464b03087bf51f733d707f898fefd263f Mon Sep 17 00:00:00 2001
+From bcd7e6bdcfdb8ba8367a0bc41185ad23ca955cc4 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 14:57:02 +1000
-Subject: [PATCH 23/36] winemediakit.drv: Lower the latency of shared streams.
+Subject: [PATCH 23/40] winemediakit.drv: Lower the latency of shared streams.
 
 A guitar amplifier simulator played through the driver, in its "low
 latency" WASAPI mode at its smallest buffer, was audibly late. The
@@ -12498,10 +12498,10 @@ index 914f065d..7ef59d2f 100644
 2.47.3
 
 
-From 6c9026c41f3ffc86eab4e18a0f3a1a5759b3c83f Mon Sep 17 00:00:00 2001
+From 577cfad78d2cb1ddd10b03ff30701924a962bf26 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
-Subject: [PATCH 24/36] winemediakit.drv: Play exclusive streams straight to
+Subject: [PATCH 24/40] winemediakit.drv: Play exclusive streams straight to
  the sound card.
 
 Shared streams go through the system mixer, and its buffer comes on top
@@ -13101,10 +13101,10 @@ index 7ef59d2f..503ca24a 100644
 2.47.3
 
 
-From 04e2e523f19ecffa05d92503fed8eb6c4402d251 Mon Sep 17 00:00:00 2001
+From 14ebefe9084c9ae56f73025b3912a92dd72babf8 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
-Subject: [PATCH 25/36] mmdevapi: Let winemediakit.drv take event-driven
+Subject: [PATCH 25/40] mmdevapi: Let winemediakit.drv take event-driven
  exclusive streams.
 
 adjust_timing() refuses every event-driven exclusive stream with
@@ -13150,10 +13150,10 @@ index e22dae1b..e5b5fe4c 100644
 2.47.3
 
 
-From 92481da78866962b3562f4ff5ab6b9b2d6e692c9 Mon Sep 17 00:00:00 2001
+From 8be7917f2591dcb68b2c4ac91ceed5474c86f489 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 16:50:38 +1000
-Subject: [PATCH 26/36] winemediakit.drv: Let an exclusive stream have fewer
+Subject: [PATCH 26/40] winemediakit.drv: Let an exclusive stream have fewer
  channels than the device.
 
 A program that uses only the first input of a stereo interface opens an
@@ -13304,10 +13304,10 @@ index 503ca24a..48466c03 100644
 2.47.3
 
 
-From dd00260d904738a66e34a946d4ed9b3fb45d4c19 Mon Sep 17 00:00:00 2001
+From dc1ecf32fda03d791fed54ef48b7249d2a8436e5 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 27/36] server: Set thread priorities on Haiku.
+Subject: [PATCH 27/40] server: Set thread priorities on Haiku.
 
 apply_thread_priority() had no Haiku version, so every Wine thread ran at
 B_NORMAL_PRIORITY whatever the program asked for. An audio program's
@@ -13421,7 +13421,7 @@ index 00000000..cc67dd98
 +
 +#endif /* __HAIKU__ */
 diff --git a/server/thread.c b/server/thread.c
-index 99eba4a2..56f85d3b 100644
+index aed37f2a..42bd49cb 100644
 --- a/server/thread.c
 +++ b/server/thread.c
 @@ -333,6 +333,31 @@ static void apply_thread_priority( struct thread *thread )
@@ -13460,10 +13460,10 @@ index 99eba4a2..56f85d3b 100644
 2.47.3
 
 
-From 05cc61c1e588693d9f3e8e5d008bae0bfab3a7cf Mon Sep 17 00:00:00 2001
+From 9885e565cc602bdf59b0b2fd2ce7efc28b6ef219 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 28/36] avrt: Give MMCSS audio tasks a real-time priority on
+Subject: [PATCH 28/40] avrt: Give MMCSS audio tasks a real-time priority on
  Haiku.
 
 AvSetMmThreadCharacteristics() was a stub. On Windows, MMCSS runs an audio
@@ -13787,10 +13787,10 @@ index 00000000..20e14bf6
 2.47.3
 
 
-From a6720c5e0f4ad766769481973cb2ce19193317d9 Mon Sep 17 00:00:00 2001
+From 23faa4b306188c7fa348b5d3f3e25a4adbfda33a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 29/36] winemediakit.drv: Run the event thread in the real-time
+Subject: [PATCH 29/40] winemediakit.drv: Run the event thread in the real-time
  band.
 
 The stream's event thread wakes the client at every period. It ran at
@@ -13859,10 +13859,10 @@ index 48466c03..946aa068 100644
 2.47.3
 
 
-From 42b75bec9c6c8046105843c081f5d4215fb6e216 Mon Sep 17 00:00:00 2001
+From 4133e35c26c3aa64a1e424ae520ebc67397c190b Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 18:46:45 +1000
-Subject: [PATCH 30/36] winemediakit.drv: Fix exclusive streams whose period is
+Subject: [PATCH 30/40] winemediakit.drv: Fix exclusive streams whose period is
  not the device's buffer.
 
 An exclusive stream's buffer is one period, which the device's buffers
@@ -14106,10 +14106,10 @@ index 946aa068..0a018c01 100644
 2.47.3
 
 
-From 67f49c8b6d614e01eb9097e5b6f6189a40d6b102 Mon Sep 17 00:00:00 2001
+From 45d13ff38acca3ef6ff0d093fa6dd6358a320427 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 09:39:54 +1000
-Subject: [PATCH 31/36] winemediakit.drv: Keep exclusive events in the card's
+Subject: [PATCH 31/40] winemediakit.drv: Keep exclusive events in the card's
  time, and capture as the input comes.
 
 A duplex program (an amplifier simulator, JUCE's WASAPI loop in exclusive
@@ -14413,10 +14413,10 @@ index 0a018c01..038c1755 100644
 2.47.3
 
 
-From f00ede63f08158520c445b25eeb5dc9b631c658c Mon Sep 17 00:00:00 2001
+From b4cff1f7b44b81ba501e3199670327d48d86fa72 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 22 Nov 2026 16:33:28 +1000
-Subject: [PATCH 32/36] dwrite: Use the DOS path of a GDI font's file in
+Subject: [PATCH 32/40] dwrite: Use the DOS path of a GDI font's file in
  CreateFontFaceFromHdc().
 
 GetFontFileInfo() reports the font file of a drive path in NT form,
@@ -14478,10 +14478,10 @@ index 4a4e942c..52911fa2 100644
 2.47.3
 
 
-From 102d805f6caac4c3bac5513abb3a095ee1e98448 Mon Sep 17 00:00:00 2001
+From 4ca1be6e7cdf5725ea898dc47f38ca3967b02ef5 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 21:08:04 +1000
-Subject: [PATCH 33/36] winevulkan: Add VK_RENKU_surface, unexposed.
+Subject: [PATCH 33/40] winevulkan: Add VK_RENKU_surface, unexposed.
 
 The RenkuOS surface extension, which the Vulkan headers, loader and
 Mesa built for RenkuOS provide: vkCreateSurfaceRENKU() makes a surface
@@ -14671,10 +14671,10 @@ index 7d724b4c..0f2fdb6f 100644
 2.47.3
 
 
-From da8562fc9e699d780187245fea2a3bb36768ef18 Mon Sep 17 00:00:00 2001
+From cff2b90c844113a6bdf1a7d42482e6e3fab82413 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 21:43:57 +1000
-Subject: [PATCH 34/36] winerenku.drv: Vulkan surfaces through
+Subject: [PATCH 34/40] winerenku.drv: Vulkan surfaces through
  VK_RENKU_surface.
 
 Vulkan programs had no surface in a window: the driver offered no
@@ -15539,10 +15539,10 @@ index fc986d6b..66036952 100644
 2.47.3
 
 
-From 61e7e7892d2637f2096bf6e36460def8c41535b1 Mon Sep 17 00:00:00 2001
+From 5575fc43d0fdf11f4eaa30f137ffdb3ae10ede82 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 26 Nov 2026 10:53:03 +1000
-Subject: [PATCH 35/36] winerenku.drv: Take a window's driver messages only
+Subject: [PATCH 35/40] winerenku.drv: Take a window's driver messages only
  from this team.
 
 Any program on RenkuOS can send a message to any window's port. A
@@ -15634,10 +15634,10 @@ index f2565ad8..0b08a96e 100644
 2.47.3
 
 
-From 3cfe4f72568d7c7d0ebd4a28c48ef0e857bb1134 Mon Sep 17 00:00:00 2001
+From 97ae88635fe1ca4d9df48b6596d6ffe8b9cd5b7f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 30 Nov 2026 22:11:36 +1000
-Subject: [PATCH 36/36] loader, wine: RTLD_NODELETE is 0 on RenkuOS.
+Subject: [PATCH 36/40] loader, wine: RTLD_NODELETE is 0 on RenkuOS.
 
 Wine 11.23 loads ntdll.so with RTLD_NOW | RTLD_NODELETE, in
 loader/main.c and tools/wine/wine.c (upstream f45ae241718, "loader:
@@ -15688,6 +15688,537 @@ index d227ebcc..ac2e47c6 100644
  
  static const char *bindir;
  static const char *libdir;
+-- 
+2.47.3
+
+
+From 2cf6b97d7068a20b5b56828a789fce9fe5d74d46 Mon Sep 17 00:00:00 2001
+From: rations <ehqcar@proton.me>
+Date: Thu, 17 Dec 2026 01:14:34 +1000
+Subject: [PATCH 37/40] nsiproxy: Skip interfaces without an address in the
+ IPv6 scope table.
+
+get_ipv6_addr_scope_table() reads cur->ifa_addr->sa_family for every
+entry getifaddrs() returns, but ifa_addr may be NULL. RenkuOS's
+getifaddrs() gives an entry per interface and address family, and the
+entry for a family the interface has no address in has a NULL ifa_addr
+(copy_address() returns NULL for AF_UNSPEC,
+src/system/libnetwork/getifaddrs.cpp): any interface with an IPv4 but no
+IPv6 address, which is every network card on a usual RenkuOS machine,
+and any interface with no address at all. The NULL dereference made
+every TCP table query fail: GetExtendedTcpTable() returned
+ERROR_NOACCESS with no rows, although wineserver's get_tcp_connections
+reply was correct.
+
+Every other getifaddrs() loop in nsiproxy (ip.c) already checks
+ifa_addr for NULL; this one did not. An upstream bug, shown by RenkuOS.
+
+Found with Steam: its client rejected every connection from its web
+helper (CEF) to its local WebUI transport ("WebUITransport: Connection
+rejected"), and the sign-in window stayed black with "Unexpected
+Transport Error (0x3014)". A check of the connection against the TCP
+table is the likely reason: Steam is closed source, so this is not
+confirmed.
+
+Checked on the build VM with a test program against the build tree:
+GetExtendedTcpTable(TCP_TABLE_OWNER_PID_ALL) lists a listener and both
+ends of a loopback connection, with the right owner, where the installed
+package returned ERROR_NOACCESS.
+---
+ dlls/nsiproxy.sys/tcp.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/dlls/nsiproxy.sys/tcp.c b/dlls/nsiproxy.sys/tcp.c
+index 0b3a8ab5..908235f7 100644
+--- a/dlls/nsiproxy.sys/tcp.c
++++ b/dlls/nsiproxy.sys/tcp.c
+@@ -238,7 +238,7 @@ struct ipv6_addr_scope *get_ipv6_addr_scope_table( unsigned int *size )
+             struct sockaddr_in6 *sin6;
+             struct ipv6_addr_scope *entry;
+ 
+-            if (cur->ifa_addr->sa_family != AF_INET6) continue;
++            if (!cur->ifa_addr || cur->ifa_addr->sa_family != AF_INET6) continue;
+ 
+             if (++num > table_size)
+             {
+-- 
+2.47.3
+
+
+From e1642765777596acf1d5022750e40b4306cfbac9 Mon Sep 17 00:00:00 2001
+From: rations <ehqcar@proton.me>
+Date: Thu, 17 Dec 2026 01:16:53 +1000
+Subject: [PATCH 38/40] nsiproxy: Read the routing table on RenkuOS.
+
+ipv4_forward_enumerate_all() and ipv6_forward_enumerate_all() know
+/proc/net/route (Linux) and the NET_RT_DUMP sysctl (BSD, macOS) only.
+RenkuOS has neither, so IPv4 returned STATUS_NOT_IMPLEMENTED, and
+GetAdaptersAddresses(), which asks for the gateways, failed as a whole
+with ERROR_INVALID_FUNCTION. Steam ("CalcUnIPThisBox -
+GetAdaptersAddresses returned 1") and its web helper (Chromium,
+"GetAdaptersAddresses failed: 1") both hit it.
+
+RenkuOS gives a family's routes through SIOCGRTSIZE and SIOCGRTTABLE on
+a socket of that family: entries of an ifreq header (IF_NAMESIZE name and
+a route_entry) followed by the destination, mask and gateway sockaddrs
+its pointers point to (list_routes() in
+src/add-ons/kernel/network/stack/routes.cpp; src/bin/network/route/
+route.cpp reads it the same way). Read it for both families. A default
+route has no destination and no mask: prefix 0.0.0.0/0 (::/0). A route
+without a mask otherwise is a host route. The gateway is taken when
+RTF_GATEWAY is set, as the route command does. RenkuOS has no route
+metric, so it is 0. Interface names are the kernel interface names,
+which if_nameindex() also returns, so convert_unix_name_to_luid() finds
+them. IPv6 without a socket or table still gives an empty table, as
+before.
+
+Not verified: an IPv6 gateway (the test machines have IPv6 on loopback
+only).
+---
+ dlls/nsiproxy.sys/ip.c | 155 ++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 154 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/nsiproxy.sys/ip.c b/dlls/nsiproxy.sys/ip.c
+index 6c4d5808..59951bb9 100644
+--- a/dlls/nsiproxy.sys/ip.c
++++ b/dlls/nsiproxy.sys/ip.c
+@@ -63,6 +63,12 @@
+ # include <net/if.h>
+ #endif
+ 
++#ifdef __HAIKU__
++# include <sys/ioctl.h>
++# include <sys/sockio.h>
++# include <unistd.h>
++#endif
++
+ #ifdef __APPLE__
+ /* For reasons unknown, Mac OS doesn't export <netinet6/ip6_var.h> to user-
+  * space. We'll have to define the needed struct ourselves.
+@@ -1434,6 +1440,51 @@ static NTSTATUS ipv6_neighbour_enumerate_all( void *key_data, UINT key_size, voi
+     return STATUS_NOT_IMPLEMENTED;
+ }
+ 
++#ifdef __HAIKU__
++/* RenkuOS has neither /proc/net/route nor a routing sysctl. SIOCGRTSIZE and
++ * SIOCGRTTABLE on a socket of a family give that family's routes: a run of
++ * entries, each an ifreq header (IF_NAMESIZE name, then a route_entry) followed
++ * by the destination, mask and gateway its pointers point to; source is never
++ * set (list_routes() in src/add-ons/kernel/network/stack/routes.cpp, read the
++ * same way by src/bin/network/route/route.cpp). */
++static char *get_route_table( int family, size_t *size )
++{
++    struct ifconf config;
++    char *buf = NULL;
++    int fd, tries;
++
++    if ((fd = socket( family, SOCK_DGRAM, 0 )) == -1) return NULL;
++
++    /* the table can grow between the two calls: then SIOCGRTTABLE fails, try again */
++    for (tries = 0; tries < 3; tries++)
++    {
++        config.ifc_len = sizeof(config.ifc_value);
++        if (ioctl( fd, SIOCGRTSIZE, &config, sizeof(config) ) < 0) break;
++        *size = config.ifc_value;
++        if (!(buf = malloc( *size + 1 ))) break;
++        if (!*size) break;
++        config.ifc_len = *size;
++        config.ifc_buf = buf;
++        if (ioctl( fd, SIOCGRTTABLE, &config, sizeof(config) ) == 0) break;
++        free( buf );
++        buf = NULL;
++    }
++    close( fd );
++    return buf;
++}
++
++static struct ifreq *next_route( struct ifreq *req )
++{
++    const struct route_entry *route = &req->ifr_route;
++    size_t len = IF_NAMESIZE + sizeof(struct route_entry);
++
++    if (route->destination) len += route->destination->sa_len;
++    if (route->mask) len += route->mask->sa_len;
++    if (route->gateway) len += route->gateway->sa_len;
++    return (struct ifreq *)((char *)req + len);
++}
++#endif
++
+ struct ipv4_route_data
+ {
+     NET_LUID luid;
+@@ -1697,6 +1748,54 @@ static NTSTATUS ipv4_forward_enumerate_all( void *key_data, UINT key_size, void
+         }
+         free( buf );
+     }
++#elif defined(__HAIKU__)
++    {
++        struct ifreq *req, *end;
++        size_t size;
++        char *buf;
++
++        if (!(buf = get_route_table( AF_INET, &size ))) return STATUS_NOT_SUPPORTED;
++
++        end = (struct ifreq *)(buf + size);
++        for (req = (struct ifreq *)buf; req < end; req = next_route( req ))
++        {
++            const struct route_entry *route = &req->ifr_route;
++            char name[IF_NAMESIZE + 1];
++
++            if (route->destination && route->destination->sa_family != AF_INET) continue;
++
++            memcpy( name, req->ifr_name, IF_NAMESIZE );
++            name[IF_NAMESIZE] = 0;
++            if (!convert_unix_name_to_luid( name, &entry.luid )) continue;
++            if (!convert_luid_to_index( &entry.luid, &entry.if_index )) continue;
++
++            /* a default route has no destination and no mask */
++            entry.prefix.s_addr = route->destination ? ((struct sockaddr_in *)route->destination)->sin_addr.s_addr : 0;
++            if (route->mask)
++            {
++                struct in_addr mask = ((struct sockaddr_in *)route->mask)->sin_addr;
++                entry.prefix_len = mask_v4_to_prefix( &mask );
++            }
++            else entry.prefix_len = route->destination ? 32 : 0;
++            entry.next_hop.s_addr = 0;
++            if ((route->flags & RTF_GATEWAY) && route->gateway && route->gateway->sa_family == AF_INET)
++                entry.next_hop = ((struct sockaddr_in *)route->gateway)->sin_addr;
++            entry.metric = 0;
++            entry.protocol = (route->flags & RTF_GATEWAY) ? MIB_IPPROTO_NETMGMT : MIB_IPPROTO_LOCAL;
++            entry.loopback = entry.protocol == MIB_IPPROTO_LOCAL && entry.prefix_len == 32;
++
++            if (num < *count)
++            {
++                ipv4_forward_fill_entry( &entry, key_data, rw_data, dynamic_data, static_data );
++                key_data = (BYTE *)key_data + key_size;
++                rw_data = (BYTE *)rw_data + rw_size;
++                dynamic_data = (BYTE *)dynamic_data + dynamic_size;
++                static_data = (BYTE *)static_data + static_size;
++            }
++            num++;
++        }
++        free( buf );
++    }
+ #else
+     FIXME( "not implemented\n" );
+     return STATUS_NOT_IMPLEMENTED;
+@@ -1708,7 +1807,7 @@ static NTSTATUS ipv4_forward_enumerate_all( void *key_data, UINT key_size, void
+     return status;
+ }
+ 
+-#ifdef __linux__
++#if defined(__linux__) || defined(__HAIKU__)
+ struct ipv6_route_data
+ {
+     NET_LUID luid;
+@@ -1846,6 +1945,60 @@ static NTSTATUS ipv6_forward_enumerate_all( void *key_data, UINT key_size, void
+         }
+         fclose(fp);
+     }
++#elif defined(__HAIKU__)
++    {
++        struct ipv6_route_data entry;
++        struct ifreq *req, *end;
++        size_t size;
++        char *buf;
++
++        /* no IPv6 socket, or no table: no IPv6 routes, as when unimplemented */
++        if (!(buf = get_route_table( AF_INET6, &size )))
++        {
++            *count = 0;
++            return STATUS_SUCCESS;
++        }
++
++        end = (struct ifreq *)(buf + size);
++        for (req = (struct ifreq *)buf; req < end; req = next_route( req ))
++        {
++            const struct route_entry *route = &req->ifr_route;
++            char name[IF_NAMESIZE + 1];
++
++            if (route->destination && route->destination->sa_family != AF_INET6) continue;
++
++            memcpy( name, req->ifr_name, IF_NAMESIZE );
++            name[IF_NAMESIZE] = 0;
++            if (!convert_unix_name_to_luid( name, &entry.luid )) continue;
++            if (!convert_luid_to_index( &entry.luid, &entry.if_index )) continue;
++
++            memset( &entry.prefix, 0, sizeof(entry.prefix) );
++            if (route->destination) entry.prefix = ((struct sockaddr_in6 *)route->destination)->sin6_addr;
++            if (route->mask)
++            {
++                struct in6_addr mask = ((struct sockaddr_in6 *)route->mask)->sin6_addr;
++                entry.prefix_len = mask_v6_to_prefix( &mask );
++            }
++            else entry.prefix_len = route->destination ? 128 : 0;
++            memset( &entry.next_hop, 0, sizeof(entry.next_hop) );
++            if ((route->flags & RTF_GATEWAY) && route->gateway && route->gateway->sa_family == AF_INET6)
++                entry.next_hop = ((struct sockaddr_in6 *)route->gateway)->sin6_addr;
++            entry.metric = 0;
++            entry.protocol = (route->flags & RTF_GATEWAY) ? MIB_IPPROTO_NETMGMT : MIB_IPPROTO_LOCAL;
++            entry.loopback = entry.prefix_len == 128 && IN6_IS_ADDR_LOOPBACK( &entry.prefix );
++
++            if (num < *count)
++            {
++                ipv6_forward_fill_entry( &entry, key_data, rw_data, dynamic_data, static_data );
++                key_data = (BYTE *)key_data + key_size;
++                rw_data = (BYTE *)rw_data + rw_size;
++                dynamic_data = (BYTE *)dynamic_data + dynamic_size;
++                static_data = (BYTE *)static_data + static_size;
++            }
++            num++;
++        }
++        free( buf );
++    }
+ #else
+     FIXME( "not implemented\n" );
+     *count = 0;
+-- 
+2.47.3
+
+
+From 5e61356677b65bc5755f6a5372cd4d632d6bb2bf Mon Sep 17 00:00:00 2001
+From: rations <ehqcar@proton.me>
+Date: Thu, 17 Dec 2026 01:17:32 +1000
+Subject: [PATCH 39/40] server: Report TCP connection states on RenkuOS.
+
+get_tcp_socket_state() asks the kernel with getsockopt(TCP_INFO).
+RenkuOS has no TCP_INFO, so the HaikuPorts port (patch 1, X512) skips
+the call there, and every TCP socket was reported as ESTABLISHED,
+listening ones included: GetExtendedTcpTable() and GetTcpTable() showed
+a listener as an established connection to 0.0.0.0:0, and a
+TCP_TABLE_*_LISTENER query found nothing.
+
+The server keeps each socket's connection state itself. On RenkuOS,
+report it: SOCK_LISTENING as LISTEN, SOCK_CONNECTING as SYN_SENT,
+SOCK_UNCONNECTED as CLOSED, and a connected socket as ESTABLISHED. The
+closing states (FIN_WAIT, TIME_WAIT, CLOSE_WAIT, ...) are not tracked by
+the server, so a closing connection still shows as ESTABLISHED until its
+socket is closed. Other systems are unchanged: get_tcp_socket_state()
+now takes the socket and reads its fd itself.
+---
+ server/sock.c | 15 ++++++++++++---
+ 1 file changed, 12 insertions(+), 3 deletions(-)
+
+diff --git a/server/sock.c b/server/sock.c
+index 85760c83..a099eeca 100644
+--- a/server/sock.c
++++ b/server/sock.c
+@@ -4351,7 +4351,7 @@ static inline MIB_TCP_STATE tcp_state_to_mib_state( int state )
+    }
+ }
+ 
+-static MIB_TCP_STATE get_tcp_socket_state( int fd )
++static MIB_TCP_STATE get_tcp_socket_state( struct sock *sock )
+ {
+ #ifdef __APPLE__
+     /* The macOS getsockopt name and struct are compatible with those on Linux
+@@ -4363,11 +4363,20 @@ static MIB_TCP_STATE get_tcp_socket_state( int fd )
+ #ifndef __HAIKU__
+     struct tcp_info info;
+     socklen_t info_len = sizeof(info);
+-    if (getsockopt( fd, IPPROTO_TCP, TCP_INFO, &info, &info_len ) == 0)
++    if (getsockopt( get_unix_fd( sock->fd ), IPPROTO_TCP, TCP_INFO, &info, &info_len ) == 0)
+         return tcp_state_to_mib_state( info.tcpi_state );
+ 
+     if (debug_level)
+         fprintf( stderr, "getsockopt TCP_INFO failed: %s\n", strerror( errno ) );
++#else
++    /* RenkuOS has no TCP_INFO: take the state the server keeps */
++    switch (sock->state)
++    {
++    case SOCK_LISTENING: return MIB_TCP_STATE_LISTEN;
++    case SOCK_CONNECTING: return MIB_TCP_STATE_SYN_SENT;
++    case SOCK_UNCONNECTED: return MIB_TCP_STATE_CLOSED;
++    default: break;
++    }
+ #endif
+ 
+     return MIB_TCP_STATE_ESTAB;
+@@ -4392,7 +4401,7 @@ static int enum_tcp_connections( struct process *process, struct object *obj, vo
+     if (sock->type != WS_SOCK_STREAM || !(sock->family == WS_AF_INET || sock->family == WS_AF_INET6))
+         return 0;
+ 
+-    socket_state = get_tcp_socket_state( get_unix_fd(sock->fd) );
++    socket_state = get_tcp_socket_state( sock );
+     if (info->state_filter && socket_state != info->state_filter)
+         return 0;
+ 
+-- 
+2.47.3
+
+
+From 2168c358a7f02453a7ad7861dac6831da762b4a2 Mon Sep 17 00:00:00 2001
+From: rations <ehqcar@proton.me>
+Date: Thu, 17 Dec 2026 01:23:10 +1000
+Subject: [PATCH 40/40] nsiproxy: Fill in the interface table on RenkuOS.
+
+The HaikuPorts port (patch 1, X512) left the interface table mostly
+empty on RenkuOS:
+
+- find_entry_from_index() always returned NULL, so update_if_table()
+  added every interface again on each refresh. GetAdaptersAddresses()
+  then listed each adapter more times on each call, and failed with
+  ERROR_BUFFER_OVERFLOW on the very call made with the size the previous
+  one asked for. RenkuOS's if_nameindex() takes each index from
+  SIOCGIFINDEX (src/system/libnetwork/interfaces.cpp), which is stable,
+  so the lookup by index works there as elsewhere.
+- No if_get_physical() is built for RenkuOS (no SIOCGIFHWADDR, no
+  sysctl), so its call was skipped and if_type and if_phys_addr were left
+  as malloc() gave them. Add one: SIOCGIFADDR on an AF_LINK socket gives
+  the interface's sockaddr_dl, with its type and link-level address, as
+  BNetworkInterface::GetHardwareAddress() reads it. The kernel copies
+  sdl_len bytes, which include the device name and can run past the
+  ifreq union, so the request leaves room for a whole sockaddr_dl.
+  RenkuOS's IFT_ values are the IANA interface types Windows uses.
+- SIOCGIFFLAGS and SIOCGIFMTU were skipped, leaving OperStatus 0 (no
+  valid value; Chromium, for one, skips adapters that are not Up) and
+  MTU 0. They were not declared: RenkuOS has the SIOC* requests in
+  <sys/sockio.h>, which is now included when configure finds it
+  (HAVE_SYS_SOCKIO_H, as ws2_32 does). The stack answers both with a
+  3-argument ioctl (length 0 copies a whole ifreq,
+  src/add-ons/kernel/network/stack/datalink.cpp).
+
+Checked on the build VM with a test program against the build tree:
+GetAdaptersAddresses() lists the Ethernet adapter (type 6, Up, MTU
+1500, its MAC) and loopback (type 24, Up, MTU 65536) once each, as
+ifconfig shows them.
+
+Not done: link speed and packet counters (SIOCGIFSTATS) stay 0.
+---
+ dlls/nsiproxy.sys/ndis.c | 69 ++++++++++++++++++++++++++++++++--------
+ 1 file changed, 56 insertions(+), 13 deletions(-)
+
+diff --git a/dlls/nsiproxy.sys/ndis.c b/dlls/nsiproxy.sys/ndis.c
+index 56e476cd..03c3bb6f 100644
+--- a/dlls/nsiproxy.sys/ndis.c
++++ b/dlls/nsiproxy.sys/ndis.c
+@@ -28,6 +28,9 @@
+ #include <sys/types.h>
+ #include <sys/socket.h>
+ #include <sys/ioctl.h>
++#ifdef HAVE_SYS_SOCKIO_H
++#include <sys/sockio.h>
++#endif
+ #include <unistd.h>
+ #include <errno.h>
+ 
+@@ -107,17 +110,12 @@ static pthread_mutex_t if_list_lock = PTHREAD_MUTEX_INITIALIZER;
+ 
+ static struct if_entry *find_entry_from_index( UINT index )
+ {
+-#ifdef __HAIKU__
+-    return NULL;
+-#else
+-
+     struct if_entry *entry;
+ 
+     LIST_FOR_EACH_ENTRY( entry, &if_list, struct if_entry, entry )
+         if (entry->if_index == index) return entry;
+ 
+     return NULL;
+-#endif
+ }
+ 
+ static struct if_entry *find_entry_from_luid( const NET_LUID *luid )
+@@ -266,6 +264,59 @@ static NTSTATUS if_get_physical( const char *name, UINT *type, IF_PHYSICAL_ADDRE
+     free( buf );
+     return STATUS_SUCCESS;
+ }
++#elif defined(__HAIKU__)
++
++/* RenkuOS: SIOCGIFADDR on an AF_LINK socket gives the interface's link-level
++ * address as a sockaddr_dl, with the interface type (as
++ * BNetworkInterface::GetHardwareAddress() in src/kits/network/libnetapi reads it).
++ * The kernel copies sdl_len bytes, which holds the device name and can be longer
++ * than the ifreq union, so leave room for a whole sockaddr_dl. */
++static NTSTATUS if_get_physical( const char *name, UINT *type, IF_PHYSICAL_ADDRESS *phys_addr )
++{
++    static const struct type_lookup
++    {
++        u_char sdl_type;
++        IFTYPE mib_type;
++    } types[] =
++    {
++        { IFT_ETHER, MIB_IF_TYPE_ETHERNET },
++        { IFT_PPP, MIB_IF_TYPE_PPP },
++        { IFT_SLIP, MIB_IF_TYPE_SLIP },
++        { IFT_LOOP, MIB_IF_TYPE_LOOPBACK }
++    };
++    union
++    {
++        struct ifreq ifr;
++        char buf[IF_NAMESIZE + sizeof(struct sockaddr_dl)];
++    } req;
++    struct sockaddr_dl *sdl = (struct sockaddr_dl *)&req.ifr.ifr_addr;
++    int fd, i;
++
++    *type = MIB_IF_TYPE_OTHER;
++    memset( phys_addr, 0, sizeof(*phys_addr) );
++
++    if ((fd = socket( AF_LINK, SOCK_DGRAM, 0 )) == -1) return STATUS_SUCCESS;
++
++    memset( &req, 0, sizeof(req) );
++    snprintf( req.ifr.ifr_name, IF_NAMESIZE, "%s", name );
++    if (!ioctl( fd, SIOCGIFADDR, &req, sizeof(req) ) && sdl->sdl_family == AF_LINK)
++    {
++        for (i = 0; i < ARRAY_SIZE(types); i++)
++            if (sdl->sdl_type == types[i].sdl_type)
++            {
++                *type = types[i].mib_type;
++                break;
++            }
++
++        phys_addr->Length = sdl->sdl_alen;
++        if (phys_addr->Length > sizeof(phys_addr->Address) ||
++            (char *)LLADDR(sdl) + phys_addr->Length > req.buf + sizeof(req.buf))
++            phys_addr->Length = 0;
++        memcpy( phys_addr->Address, LLADDR(sdl), phys_addr->Length );
++    }
++    close( fd );
++    return STATUS_SUCCESS;
++}
+ #endif
+ 
+ static WCHAR *strdupAtoW( const char *str )
+@@ -298,9 +349,7 @@ static struct if_entry *add_entry( UINT index, char *name )
+         return NULL;
+     }
+ 
+-#ifndef __HAIKU__
+     if_get_physical( name, &entry->if_type, &entry->if_phys_addr );
+-#endif
+ 
+     entry->if_luid.Info.Reserved = 0;
+     entry->if_luid.Info.NetLuidIndex = index;
+@@ -356,7 +405,6 @@ static void ifinfo_fill_dynamic( struct if_entry *entry, struct nsi_ndis_ifinfo_
+     fd = socket( PF_INET, SOCK_DGRAM, 0 );
+     if (fd == -1) return;
+ 
+-#ifndef __HAIKU__
+     if (!ioctl( fd, SIOCGIFFLAGS, &req ))
+     {
+         if (req.ifr_flags & IFF_UP) data->oper_status = IfOperStatusUp;
+@@ -365,7 +413,6 @@ static void ifinfo_fill_dynamic( struct if_entry *entry, struct nsi_ndis_ifinfo_
+ #endif
+         else data->oper_status = IfOperStatusDown;
+     } else data->oper_status = IfOperStatusUnknown;
+-#endif
+ 
+     data->flags.unk = 0;
+     data->flags.not_media_conn = 0;
+@@ -389,12 +436,8 @@ static void ifinfo_fill_dynamic( struct if_entry *entry, struct nsi_ndis_ifinfo_
+ #endif
+     data->unk = 0;
+ 
+-#ifndef __HAIKU__
+     if (!ioctl( fd, SIOCGIFMTU, &req )) data->mtu = req.ifr_mtu;
+     else data->mtu = 0;
+-#else
+-    data->mtu = 0;
+-#endif
+ 
+     close( fd );
+ 
 -- 
 2.47.3
 
