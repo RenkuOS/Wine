@@ -34,9 +34,9 @@ downloads the upstream tarball (checksum pinned in the recipe) and applies the p
 
 ```
 app-emulation/wine/            drop-in replacement for the haikuports port directory
-  wine-12.0~rc2.recipe         REVISION=1
+  wine-12.0~rc2.recipe         REVISION=2
   patches/
-    wine-12.0~rc2.patchset     the 40 patches in PATCHES.md (this is the deliverable)
+    wine-12.0~rc2.patchset     the 41 patches in PATCHES.md (this is the deliverable)
   additional-files/
     wine.rdef.in               Deskbar icon/version resource template
 tools/                         scripts for maintaining the port (settings: tools/local.conf.example)
@@ -78,7 +78,7 @@ cd ~/haikuports
 haikuporter -y -j8 wine-12.0~rc2
 ```
 
-The package lands in `~/haikuports/packages/wine-12.0~rc2-1-x86_64.hpkg`.
+The package lands in `~/haikuports/packages/wine-12.0~rc2-2-x86_64.hpkg`.
 
 That plain `haikuporter` build is right for a first build. **Do not rebuild a changed port
 that way:** without `-c`, haikuporter does not re-apply a changed patchset, and the revision is
@@ -168,7 +168,7 @@ directory, so an installed builtin always wins.)
 ### Installing
 
 ```sh
-pkgman install ./wine-12.0~rc2-1-x86_64.hpkg
+pkgman install ./wine-12.0~rc2-2-x86_64.hpkg
 ```
 
 - **On RenkuOS, build it there.** A package built on RenkuOS requires the build machine's
@@ -176,12 +176,12 @@ pkgman install ./wine-12.0~rc2-1-x86_64.hpkg
   RenkuOS's system package is still named `haiku`).
   `haikuporter` bakes the build machine's system revision in as a floor, so an older system
   refuses to install it; newer is fine, as this is a userland package, not a kernel add-on. A
-  package built on another system with the same `wine-12.0~rc2-1` label does not install here,
+  package built on another system with the same `wine-12.0~rc2-2` label does not install here,
   so do not mix builds in one repository or on one machine.
   REVISIONs 11 to 16 were built on hrev60072+959 and require at least that; 11.21 REVISION 17
   and 11.22 REVISIONs 1 to 3 were built on hrev60072+1180 (nightly build 95), 11.23 REVISION 1
   on hrev60072+1418 (nightly build 105), whose kernel runs 32-bit Windows programs and sets
-  hardware breakpoints (patches 10 and 12), and 12.0~rc1 and 12.0~rc2 REVISION 1 on
+  hardware breakpoints (patches 10 and 12), and 12.0~rc1 and 12.0~rc2 REVISIONs 1 and 2 on
   hrev60072+2416 (nightly build 116), which they require. An older RenkuOS
   updates from the package repository in the
   [nightly release](https://github.com/RenkuOS/Source/releases/tag/nightly)
@@ -449,6 +449,7 @@ capture.
 
 | REVISION | Notes |
 |---|---|
+| 2 | Patch 41 makes wineserver wait with kqueue. configure looked for `kqueue()` only in the C library and RenkuOS has it in libbsd, so the server's main loop called `poll()` on every descriptor it watches each time it woke: with a game running, 791 descriptors per call, for three to five ready ones, and wineserver used a whole core, 99% in the kernel. configure now finds kqueue in libbsd and only the server is compiled and linked with it; ntdll's kqueue code needs `EVFILT_USER`, which RenkuOS's kqueue lacks, so `config.h` doesn't define `HAVE_KQUEUE`. The first REVISION 2 build defined it there and stopped in `dlls/ntdll/unix/sync.c` (`EVFILT_USER` undeclared). A server built by hand from the same patch used 65 ms of CPU in 3 s with a game on an RX 9060 XT, against about 3000 ms before. The patchset applies to pristine 12.0-rc2 and gives tree `1c43ace1`, the dev tree's. **Built** clean on the build VM (nightly 116, hrev60072+2416), 2026-12-20: the work tree's tree is `1c43ace1`; `config.h` leaves `HAVE_KQUEUE` undefined; the server alone gets `-DHAVE_KQUEUE` and `-lbsd`, and `bin/wineserver` needs `libbsd.so` and imports `kqueue` and `kevent`; `checkpkg` OK (only `/packages/wine-12.0~rc2-2/`, 28 times). **The package is not yet installed or tested anywhere**; not verified: descriptor types other than pipes and sockets, and the `poll()` fallback after a refused change. |
 | 1 | The 36 patches of 12.0~rc1 REVISION 1 moved to Wine 12.0-rc2 with `tools/rebase.sh`; all applied without conflicts. The GDI (111), OpenGL (41) and Vulkan (48) driver interfaces are unchanged; rc2 adds a `layered` flag to win32u's `client_surface`, which win32u fills in itself. Four new patches (37 to 40) fix the network information Wine reports on RenkuOS. Steam's sign-in window stayed black under 12.0~rc1 ("Unexpected Transport Error (0x3014)"): its client logged `GetAdaptersAddresses failed: 1`, `GetExtendedTcpTable()` failed with `ERROR_NOACCESS`, and it rejected every connection from its web helper ("WebUITransport: Connection rejected"); that the TCP table is what it checks is not verified (Steam is closed source). The causes were a null `ifa_addr` from `getifaddrs()` (patch 37), no route table (patch 38), every socket reported ESTABLISHED (patch 39), and the interface table patch 1 left mostly empty (patch 40). The new probe `docs/probes/netprobe.c` checks both calls: with the installed 12.0~rc1 both fail; from the 12.0-rc2 build tree on the RenkuOS build VM (nightly 116), 2026-12-17, it passed 10/10 (the network card with its type, MTU, hardware address, address and gateway, loopback, and the TCP table with a LISTEN listener and both ends of a loopback connection ESTABLISHED, owned by the probe). Pristine 12.0-rc2 is upstream's `wine-12.0-rc2` tree (`6c3d7049`); the patchset applies to it and gives tree `8c0e60ac`, the dev tree's. **Built** clean on the build VM, 2026-12-17: the work tree's tree is `8c0e60ac`, `checkpkg` OK (only `/packages/wine-12.0~rc2-1/`, 28 times). **Not yet installed or tested on hardware, and Steam not yet retested.** |
 
 ### wine-12.0~rc1
