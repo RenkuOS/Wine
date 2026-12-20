@@ -1,7 +1,7 @@
 From 22d74d91487f3dc87194eb65b17181bfaffd2c9d Mon Sep 17 00:00:00 2001
 From: X512 <danger_mail@list.ru>
 Date: Sun, 3 May 2026 11:49:20 +0200
-Subject: [PATCH 01/41] 11.8 patches
+Subject: [PATCH 01/42] 11.8 patches
 
 [rations: rebased onto wine-11.19. system.c: kept upstream's new <assert.h> include alongside the Haiku OS.h block. signal_x86_64.c: dropped the comment-only //#ifndef/#endif pair around usr1_handler, which upstream rewrote (new !data->teb branch); no functional change. thread.c: also renamed spawn_thread around the OS.h include, since 11.19 adds a static spawn_thread() that clashes with Haiku's.]
 
@@ -775,7 +775,7 @@ index f800c0f7..ad509c18 100644
 From 70a5eba26160c6f48dd434f19cad12f2a30f7b02 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 19 Jul 2026 22:04:22 +1000
-Subject: [PATCH 02/41] Run static initializers in Winelib modules on Haiku
+Subject: [PATCH 02/42] Run static initializers in Winelib modules on Haiku
 
 Haikus libroot has neither dladdr1() nor dlinfo(), so __wine_init_so_dll()
 compiled to an empty function and no static constructor in any Winelib module
@@ -892,7 +892,7 @@ index 88d00d1f..f4ab87b1 100644
 From de2aa904665a8a659e8ac24f84afc041baab08b6 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 20 Jul 2026 17:47:27 +1000
-Subject: [PATCH 03/41] loader: find the loader path via find_path() on Haiku
+Subject: [PATCH 03/42] loader: find the loader path via find_path() on Haiku
 
 Haiku has no /proc, so get_self_exe() returned NULL and the loader fell
 back to resolving argv[0]. That works for any invocation carrying a
@@ -941,7 +941,7 @@ index ca55eb11..43d5f150 100644
 From a6b3d958f60b86121787d6dda7dc145975ad0cfd Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 27 Jul 2026 01:36:07 +1000
-Subject: [PATCH 04/41] dxgi: Wait for a refresh interval in
+Subject: [PATCH 04/42] dxgi: Wait for a refresh interval in
  IDXGIOutput::WaitForVBlank().
 
 WaitForVBlank() printed a FIXME and returned E_NOTIMPL immediately,
@@ -1024,7 +1024,7 @@ index e828ed0d..9690dee6 100644
 From c49e8686d8542ba3d8edfaa70799cce2aa32e232 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:24 +1000
-Subject: [PATCH 05/41] sechost: Report no failure actions in
+Subject: [PATCH 05/42] sechost: Report no failure actions in
  QueryServiceConfig2W.
 
 services.exe doesn't keep a service's failure actions: ChangeServiceConfig2W accepts them with a
@@ -1089,7 +1089,7 @@ index f05fd2d7..20a7fb17 100644
 From c571c5c19f0344a570288e7c0987befac4b1076b Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:45 +1000
-Subject: [PATCH 06/41] msiexec, rundll32: Declare Windows 10 compatibility in
+Subject: [PATCH 06/42] msiexec, rundll32: Declare Windows 10 compatibility in
  their manifests.
 
 Windows 8.1 and later report Windows 8 (6.2) to a program whose manifest doesn't list the newer
@@ -1200,7 +1200,7 @@ index 00000000..07b215a1
 From 9510f064790ebc955da99f3102229dc608e305dc Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 10:50:10 +1000
-Subject: [PATCH 07/41] server: Detach asyncs from a queue before terminating
+Subject: [PATCH 07/42] server: Detach asyncs from a queue before terminating
  them in free_async_queue().
 
 free_async_queue() terminated each async while it was still linked into
@@ -1267,7 +1267,7 @@ index ae51b2f7..691b7984 100644
 From ad274b95a93857a4894709a35d65dc2763a17323 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:03:38 +1000
-Subject: [PATCH 08/41] ntdll, server: Deliver signals to specific threads on
+Subject: [PATCH 08/42] ntdll, server: Deliver signals to specific threads on
  Haiku.
 
 get_unix_tid() had no Haiku branch and returned -1, so the server could
@@ -1347,7 +1347,7 @@ index d014847e..4bf2c503 100644
 From 4eeb7cb7da5eb5635f97ebd1cbf25993a8153365 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:12:19 +1000
-Subject: [PATCH 09/41] winegcc: Do not link with -ldl on Haiku.
+Subject: [PATCH 09/42] winegcc: Do not link with -ldl on Haiku.
 
 Haiku provides dlopen() and friends in libroot and ships no libdl, so
 every Winelib link failed unless an empty libdl.a was put in place by
@@ -1378,7 +1378,7 @@ index ad509c18..eb83446b 100644
 From de9f68cfd0a0264cfe3586697549681137deab96 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
-Subject: [PATCH 10/41] ntdll: Support WoW64 (32-bit code) on Haiku.
+Subject: [PATCH 10/42] ntdll: Support WoW64 (32-bit code) on Haiku.
 
 32-bit Windows code needs a 32-bit code selector and a per-thread %fs
 segment whose base is the 32-bit TEB. Stock Haiku has neither an LDT nor
@@ -1712,7 +1712,7 @@ index af6e579c..eb8ad29b 100644
 From 139f5b42f363903e65aafcc5cc7c05ee68402fcf Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
-Subject: [PATCH 11/41] ntdll, server: Use the xattr functions from libgnu on
+Subject: [PATCH 11/42] ntdll, server: Use the xattr functions from libgnu on
  Haiku.
 
 The Haiku port disabled HAVE_SYS_XATTR_H in ntdll and the server. Wine
@@ -1808,7 +1808,7 @@ index 00937a48..519d6c14 100644
 From fc8a003a4486ae25d988370429aeaccab3f595ac Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 16 Oct 2026 14:27:35 +1000
-Subject: [PATCH 12/41] ntdll, server: Support hardware breakpoints on Haiku.
+Subject: [PATCH 12/42] ntdll, server: Support hardware breakpoints on Haiku.
 
 Copy protection such as PACE (iLok) sets Dr0-Dr3 and Dr7 on its own
 threads with SetThreadContext and expects EXCEPTION_SINGLE_STEP when a
@@ -2088,7 +2088,7 @@ index 861433f9..aed37f2a 100644
 From 61e0683f6f74b2d136863557eddd3114c746e8b0 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
-Subject: [PATCH 13/41] winerenku.drv: Add a native RenkuOS (Be API) graphics
+Subject: [PATCH 13/42] winerenku.drv: Add a native RenkuOS (Be API) graphics
  driver.
 
 Every Wine port for Haiku-family systems draws through winewayland.drv,
@@ -3773,7 +3773,7 @@ index 00000000..8e499aee
 From c144cbc4522a138a5bbd375e441a31c6d7227b8f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
-Subject: [PATCH 14/41] explorer: Try the RenkuOS driver first.
+Subject: [PATCH 14/42] explorer: Try the RenkuOS driver first.
 
 explorer picks the graphics driver from default_driver when the prefix
 sets none. Put "renku" (winerenku.drv) at its head.
@@ -3812,7 +3812,7 @@ index ce70c5dd..f0956929 100644
 From 6ffc2a379dbc411b4f63979e32fb174901e0cd38 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 11:21:19 +1000
-Subject: [PATCH 15/41] winerenku.drv: Keyboard and mouse input, activation,
+Subject: [PATCH 15/42] winerenku.drv: Keyboard and mouse input, activation,
  and the decorator.
 
 The first stage drew windows but took no input, and its windows could
@@ -5319,7 +5319,7 @@ index 8e499aee..e7305319 100644
 From cd4b559b6b46f010edcd1e4fe45edd65b0774db3 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 12:48:32 +1000
-Subject: [PATCH 16/41] winerenku.drv: Keyboard layout from the RenkuOS keymap.
+Subject: [PATCH 16/42] winerenku.drv: Keyboard layout from the RenkuOS keymap.
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -6046,7 +6046,7 @@ index 665f3048..3176d6b1 100644
 From 84f716c5f656baa07d53b8a99b30c5e0d69228c0 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 18:48:25 +1000
-Subject: [PATCH 17/41] winerenku.drv: Text clipboard, both ways, with
+Subject: [PATCH 17/42] winerenku.drv: Text clipboard, both ways, with
  RenkuOS's.
 
 Wine's clipboard and RenkuOS's system clipboard were separate: text
@@ -6537,7 +6537,7 @@ index 3176d6b1..fc428255 100644
 From 502c8a3723c61e4d679547fe1645e059308d36ba Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 19:52:17 +1000
-Subject: [PATCH 18/41] winerenku.drv: OpenGL through EGL.
+Subject: [PATCH 18/42] winerenku.drv: OpenGL through EGL.
 
 The driver had no OpenGL, and wined3d, and with it every Direct3D
 program, could not create a device: plug-in editors that draw with GL
@@ -7747,7 +7747,7 @@ index e7305319..c1b9a0b2 100644
 From 0bd3ce51f5320ba0049572edc284703df01e0c1f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 12 Nov 2026 12:36:22 +1000
-Subject: [PATCH 19/41] winerenku.drv: Show a window in a view of another
+Subject: [PATCH 19/42] winerenku.drv: Show a window in a view of another
  program.
 
 A plug-in host shows a bridged Windows plug-in's editor inside its own
@@ -8956,7 +8956,7 @@ index c1b9a0b2..fc986d6b 100644
 From c99d7ade6a2ae8ffa2fcc0cd2ebb0fe6adcfd1c1 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:18 +1000
-Subject: [PATCH 20/41] winemediakit.drv: Add a Media Kit audio driver
+Subject: [PATCH 20/42] winemediakit.drv: Add a Media Kit audio driver
  (playback).
 
 The only audio driver the RenkuOS port builds is wineoss, and it needs OSS
@@ -11125,7 +11125,7 @@ index 00000000..dcb6d8f1
 From 7d29e8be7232ffd2039eacfea2a8bc211850906a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 11:21:13 +1000
-Subject: [PATCH 21/41] winemediakit.drv: Capture through BMediaRecorder.
+Subject: [PATCH 21/42] winemediakit.drv: Capture through BMediaRecorder.
 
 The driver offered no capture endpoint, so programs that record (voice
 chat, tuners, recorders) found no microphone.
@@ -12082,7 +12082,7 @@ index dcb6d8f1..914f065d 100644
 From e43379680c1bd772cafd8acb392d6ef41c8ad58a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:25 +1000
-Subject: [PATCH 22/41] mmdevapi: Try the Media Kit driver first.
+Subject: [PATCH 22/42] mmdevapi: Try the Media Kit driver first.
 
 mmdevapi picks the audio driver from default_list when the prefix sets
 none (HKCU\Software\Wine\Drivers, Audio). Put "mediakit"
@@ -12129,7 +12129,7 @@ index 70eace86..e3bf759e 100644
 From bcd7e6bdcfdb8ba8367a0bc41185ad23ca955cc4 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 14:57:02 +1000
-Subject: [PATCH 23/41] winemediakit.drv: Lower the latency of shared streams.
+Subject: [PATCH 23/42] winemediakit.drv: Lower the latency of shared streams.
 
 A guitar amplifier simulator played through the driver, in its "low
 latency" WASAPI mode at its smallest buffer, was audibly late. The
@@ -12501,7 +12501,7 @@ index 914f065d..7ef59d2f 100644
 From 577cfad78d2cb1ddd10b03ff30701924a962bf26 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
-Subject: [PATCH 24/41] winemediakit.drv: Play exclusive streams straight to
+Subject: [PATCH 24/42] winemediakit.drv: Play exclusive streams straight to
  the sound card.
 
 Shared streams go through the system mixer, and its buffer comes on top
@@ -13104,7 +13104,7 @@ index 7ef59d2f..503ca24a 100644
 From 14ebefe9084c9ae56f73025b3912a92dd72babf8 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
-Subject: [PATCH 25/41] mmdevapi: Let winemediakit.drv take event-driven
+Subject: [PATCH 25/42] mmdevapi: Let winemediakit.drv take event-driven
  exclusive streams.
 
 adjust_timing() refuses every event-driven exclusive stream with
@@ -13153,7 +13153,7 @@ index e22dae1b..e5b5fe4c 100644
 From 8be7917f2591dcb68b2c4ac91ceed5474c86f489 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 16:50:38 +1000
-Subject: [PATCH 26/41] winemediakit.drv: Let an exclusive stream have fewer
+Subject: [PATCH 26/42] winemediakit.drv: Let an exclusive stream have fewer
  channels than the device.
 
 A program that uses only the first input of a stereo interface opens an
@@ -13307,7 +13307,7 @@ index 503ca24a..48466c03 100644
 From dc1ecf32fda03d791fed54ef48b7249d2a8436e5 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 27/41] server: Set thread priorities on Haiku.
+Subject: [PATCH 27/42] server: Set thread priorities on Haiku.
 
 apply_thread_priority() had no Haiku version, so every Wine thread ran at
 B_NORMAL_PRIORITY whatever the program asked for. An audio program's
@@ -13463,7 +13463,7 @@ index aed37f2a..42bd49cb 100644
 From 9885e565cc602bdf59b0b2fd2ce7efc28b6ef219 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 28/41] avrt: Give MMCSS audio tasks a real-time priority on
+Subject: [PATCH 28/42] avrt: Give MMCSS audio tasks a real-time priority on
  Haiku.
 
 AvSetMmThreadCharacteristics() was a stub. On Windows, MMCSS runs an audio
@@ -13790,7 +13790,7 @@ index 00000000..20e14bf6
 From 23faa4b306188c7fa348b5d3f3e25a4adbfda33a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 29/41] winemediakit.drv: Run the event thread in the real-time
+Subject: [PATCH 29/42] winemediakit.drv: Run the event thread in the real-time
  band.
 
 The stream's event thread wakes the client at every period. It ran at
@@ -13862,7 +13862,7 @@ index 48466c03..946aa068 100644
 From 4133e35c26c3aa64a1e424ae520ebc67397c190b Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 18:46:45 +1000
-Subject: [PATCH 30/41] winemediakit.drv: Fix exclusive streams whose period is
+Subject: [PATCH 30/42] winemediakit.drv: Fix exclusive streams whose period is
  not the device's buffer.
 
 An exclusive stream's buffer is one period, which the device's buffers
@@ -14109,7 +14109,7 @@ index 946aa068..0a018c01 100644
 From 45d13ff38acca3ef6ff0d093fa6dd6358a320427 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 09:39:54 +1000
-Subject: [PATCH 31/41] winemediakit.drv: Keep exclusive events in the card's
+Subject: [PATCH 31/42] winemediakit.drv: Keep exclusive events in the card's
  time, and capture as the input comes.
 
 A duplex program (an amplifier simulator, JUCE's WASAPI loop in exclusive
@@ -14416,7 +14416,7 @@ index 0a018c01..038c1755 100644
 From b4cff1f7b44b81ba501e3199670327d48d86fa72 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 22 Nov 2026 16:33:28 +1000
-Subject: [PATCH 32/41] dwrite: Use the DOS path of a GDI font's file in
+Subject: [PATCH 32/42] dwrite: Use the DOS path of a GDI font's file in
  CreateFontFaceFromHdc().
 
 GetFontFileInfo() reports the font file of a drive path in NT form,
@@ -14481,7 +14481,7 @@ index 4a4e942c..52911fa2 100644
 From 4ca1be6e7cdf5725ea898dc47f38ca3967b02ef5 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 21:08:04 +1000
-Subject: [PATCH 33/41] winevulkan: Add VK_RENKU_surface, unexposed.
+Subject: [PATCH 33/42] winevulkan: Add VK_RENKU_surface, unexposed.
 
 The RenkuOS surface extension, which the Vulkan headers, loader and
 Mesa built for RenkuOS provide: vkCreateSurfaceRENKU() makes a surface
@@ -14674,7 +14674,7 @@ index 7d724b4c..0f2fdb6f 100644
 From cff2b90c844113a6bdf1a7d42482e6e3fab82413 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 21:43:57 +1000
-Subject: [PATCH 34/41] winerenku.drv: Vulkan surfaces through
+Subject: [PATCH 34/42] winerenku.drv: Vulkan surfaces through
  VK_RENKU_surface.
 
 Vulkan programs had no surface in a window: the driver offered no
@@ -15542,7 +15542,7 @@ index fc986d6b..66036952 100644
 From 5575fc43d0fdf11f4eaa30f137ffdb3ae10ede82 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 26 Nov 2026 10:53:03 +1000
-Subject: [PATCH 35/41] winerenku.drv: Take a window's driver messages only
+Subject: [PATCH 35/42] winerenku.drv: Take a window's driver messages only
  from this team.
 
 Any program on RenkuOS can send a message to any window's port. A
@@ -15637,7 +15637,7 @@ index f2565ad8..0b08a96e 100644
 From 97ae88635fe1ca4d9df48b6596d6ffe8b9cd5b7f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 30 Nov 2026 22:11:36 +1000
-Subject: [PATCH 36/41] loader, wine: RTLD_NODELETE is 0 on RenkuOS.
+Subject: [PATCH 36/42] loader, wine: RTLD_NODELETE is 0 on RenkuOS.
 
 Wine 11.23 loads ntdll.so with RTLD_NOW | RTLD_NODELETE, in
 loader/main.c and tools/wine/wine.c (upstream f45ae241718, "loader:
@@ -15695,7 +15695,7 @@ index d227ebcc..ac2e47c6 100644
 From 2cf6b97d7068a20b5b56828a789fce9fe5d74d46 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 17 Dec 2026 01:14:34 +1000
-Subject: [PATCH 37/41] nsiproxy: Skip interfaces without an address in the
+Subject: [PATCH 37/42] nsiproxy: Skip interfaces without an address in the
  IPv6 scope table.
 
 get_ipv6_addr_scope_table() reads cur->ifa_addr->sa_family for every
@@ -15748,7 +15748,7 @@ index 0b3a8ab5..908235f7 100644
 From e1642765777596acf1d5022750e40b4306cfbac9 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 17 Dec 2026 01:16:53 +1000
-Subject: [PATCH 38/41] nsiproxy: Read the routing table on RenkuOS.
+Subject: [PATCH 38/42] nsiproxy: Read the routing table on RenkuOS.
 
 ipv4_forward_enumerate_all() and ipv6_forward_enumerate_all() know
 /proc/net/route (Linux) and the NET_RT_DUMP sysctl (BSD, macOS) only.
@@ -15979,7 +15979,7 @@ index 6c4d5808..59951bb9 100644
 From 5e61356677b65bc5755f6a5372cd4d632d6bb2bf Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 17 Dec 2026 01:17:32 +1000
-Subject: [PATCH 39/41] server: Report TCP connection states on RenkuOS.
+Subject: [PATCH 39/42] server: Report TCP connection states on RenkuOS.
 
 get_tcp_socket_state() asks the kernel with getsockopt(TCP_INFO).
 RenkuOS has no TCP_INFO, so the HaikuPorts port (patch 1, X512) skips
@@ -16050,7 +16050,7 @@ index 85760c83..a099eeca 100644
 From 2168c358a7f02453a7ad7861dac6831da762b4a2 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 17 Dec 2026 01:23:10 +1000
-Subject: [PATCH 40/41] nsiproxy: Fill in the interface table on RenkuOS.
+Subject: [PATCH 40/42] nsiproxy: Fill in the interface table on RenkuOS.
 
 The HaikuPorts port (patch 1, X512) left the interface table mostly
 empty on RenkuOS:
@@ -16226,7 +16226,7 @@ index 56e476cd..03c3bb6f 100644
 From fe5020752b3fe6a525fde778415cdce64cef3ee9 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 20 Dec 2026 14:52:43 +1000
-Subject: [PATCH 41/41] server: Wait with kqueue on Haiku.
+Subject: [PATCH 41/42] server: Wait with kqueue on Haiku.
 
 The server's main loop had no event backend on Haiku: configure looks for
 kqueue() in the C library, and Haiku has it in libbsd, so the server called
@@ -16367,6 +16367,450 @@ index 519d6c14..87ec5705 100644
  static inline void main_loop_epoll(void)
  {
      int i, ret, timeout;
+-- 
+2.47.3
+
+
+From 5d436f9b02cf54951f4792b14c6f5746e40122af Mon Sep 17 00:00:00 2001
+From: rations <ehqcar@proton.me>
+Date: Sun, 20 Dec 2026 22:39:34 +1000
+Subject: [PATCH 42/42] winerenku.drv: Give raw input the mouse's motion; clip,
+ move and hide the pointer.
+
+Way of the Hunter 2 (Unreal Engine 5) turns its camera from raw input
+(WM_INPUT), and the camera never moved: clicks and the menus worked, the
+mouse did nothing in the game. The driver sent every move with
+SEND_HWMSG_RAWINPUT, which tells the server the driver gives raw input's
+motion itself, but it gave none, so the server reported 0, 0 for every
+move (server/queue.c, queue_mouse_message). The driver also had no
+SetCursorPos, ClipCursor or SetCursor, so a program could not move,
+clip or hide the pointer.
+
+- The input server puts the mouse's own motion in every move, press and
+  release as "be:delta_x" and "be:delta_y", y upwards
+  (src/servers/input/InputServer.cpp, _SanitizeEvents). The views pass it
+  on, and the event thread gives it to the server as raw input's frames;
+  merged moves add their motion. While a button is held the view now
+  takes every move (no B_NO_POINTER_HISTORY), since each has motion.
+- SetCursorPos moves the pointer with set_mouse_position()
+  (headers/os/game/WindowScreen.h), hence -lgame in RENKU_LIBS.
+- ClipCursor keeps the rectangle; a move outside it puts the pointer
+  back at its edge. RenkuOS cannot confine the pointer itself.
+- SetCursor hides the pointer for a NULL cursor (the server sends one
+  while the show count is below zero) and shows it for any other, with
+  BApplication::HideCursor() and ShowCursor().
+
+Tested once on an RX 9060 XT, RenkuOS hrev60072+2416, with the game
+(vkd3d-proton 3.2, Vulkan) run from a copy of the installed Wine with
+this winerenku.so: the person saw the camera turn with the mouse, the
+pointer hidden while looking around, and the menus working.
+
+Not verified:
+- ClipCursor's pointer moves: the game was full screen at the desktop's
+  size, so the pointer never left the clipping.
+- Whether app_server sends a move with motion when the pointer is held
+  at the edge of the screen.
+- The motion is the input server's, after RenkuOS's acceleration;
+  Windows' raw input has none. RenkuOS gives programs no other.
+- A tablet or other absolute device gives no raw motion.
+- Cursor shapes are not used: RenkuOS's own pointer shows for all.
+- A program that ends with the pointer hidden: app_server shows it
+  again when another program becomes active (ServerApp::Activate).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ configure.ac                     |   2 +-
+ dlls/winerenku.drv/be_app.cpp    |  15 ++++
+ dlls/winerenku.drv/be_event.cpp  |   9 ++-
+ dlls/winerenku.drv/be_window.cpp |  25 ++++++-
+ dlls/winerenku.drv/event.c       | 115 +++++++++++++++++++++++++++++--
+ dlls/winerenku.drv/renku.h       |   3 +
+ dlls/winerenku.drv/renku_be.h    |  12 ++++
+ dlls/winerenku.drv/renku_main.c  |   6 +-
+ 8 files changed, 176 insertions(+), 11 deletions(-)
+
+diff --git a/configure.ac b/configure.ac
+index 466c259c..e2346356 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -1513,7 +1513,7 @@ case $host_os in
+     if test "x$with_renku" != "xno"
+     then
+         AC_LANG_PUSH([C++])
+-        AC_CHECK_HEADER([Application.h],[AC_SUBST(RENKU_LIBS,["-lbe -lstdc++"])])
++        AC_CHECK_HEADER([Application.h],[AC_SUBST(RENKU_LIBS,["-lbe -lgame -lstdc++"])])
+         AC_LANG_POP([C++])
+     fi
+     WINE_ERROR_WITH(renku,[test -z "$RENKU_LIBS"],
+diff --git a/dlls/winerenku.drv/be_app.cpp b/dlls/winerenku.drv/be_app.cpp
+index c0925426..6497b279 100644
+--- a/dlls/winerenku.drv/be_app.cpp
++++ b/dlls/winerenku.drv/be_app.cpp
+@@ -28,6 +28,7 @@
+ 
+ #include <Application.h>
+ #include <Screen.h>
++#include <WindowScreen.h>
+ 
+ #include <pthread.h>
+ #include <signal.h>
+@@ -227,3 +228,17 @@ extern "C" int be_screen_frame(int index, struct be_rect *frame, int32_t *refres
+     *refresh_hz = screen.GetMode(&mode) == B_OK ? refresh_rate(mode) : 60;
+     return 0;
+ }
++
++extern "C" void be_set_mouse_position(int32_t x, int32_t y)
++{
++    set_mouse_position(x, y);
++}
++
++extern "C" void be_show_cursor(int show)
++{
++    /* Any thread may: an AppServerLink locks be_app's connection while it lasts
++     * (src/kits/app/AppServerLink.cpp). */
++    if (!be_app) return;
++    if (show) be_app->ShowCursor();
++    else be_app->HideCursor();
++}
+diff --git a/dlls/winerenku.drv/be_event.cpp b/dlls/winerenku.drv/be_event.cpp
+index 17bbb62a..a0005cbc 100644
+--- a/dlls/winerenku.drv/be_event.cpp
++++ b/dlls/winerenku.drv/be_event.cpp
+@@ -47,10 +47,17 @@ int32 active_windows;
+ void be_event_post(const struct be_event *event)
+ {
+     pthread_mutex_lock(&queue_mutex);
+-    /* Only the latest position matters; merging moves keeps a busy pointer from piling up. */
++    /* Only the latest position matters, but the motion of every move counts; merging moves
++     * keeps a busy pointer from piling up. */
+     if (event->type == BE_EVENT_MOUSE_MOVE && !queue.empty() &&
+         queue.back().type == BE_EVENT_MOUSE_MOVE && queue.back().cookie == event->cookie)
++    {
++        int32_t dx = queue.back().dx + event->dx, dy = queue.back().dy + event->dy;
++
+         queue.back() = *event;
++        queue.back().dx = dx;
++        queue.back().dy = dy;
++    }
+     else
+         queue.push_back(*event);
+     if (event->type == BE_EVENT_ACTIVATE) atomic_add(&active_windows, event->down ? 1 : -1);
+diff --git a/dlls/winerenku.drv/be_window.cpp b/dlls/winerenku.drv/be_window.cpp
+index 0b08a96e..4ca51a2a 100644
+--- a/dlls/winerenku.drv/be_window.cpp
++++ b/dlls/winerenku.drv/be_window.cpp
+@@ -239,8 +239,11 @@ public:
+     void MouseDown(BPoint where) override
+     {
+         /* Keeps the moves and the release coming while the button is held outside the
+-         * window, as a Win32 program's SetCapture expects. app_server ends it on release. */
+-        SetMouseEventMask(B_POINTER_EVENTS, B_NO_POINTER_HISTORY);
++         * window, as a Win32 program's SetCapture expects. app_server ends it on release.
++         * Every move, not just the latest (B_NO_POINTER_HISTORY would drop the others,
++         * EventDispatcher::_AddTokens): each carries motion of its own, which a program reading
++         * raw input adds up. be_event_post merges them, adding the motion. */
++        SetMouseEventMask(B_POINTER_EVENTS, 0);
+         UpdateButtons(where);
+     }
+ 
+@@ -256,6 +259,7 @@ public:
+ 
+         event.x = (int32)floorf(screen.x);
+         event.y = (int32)floorf(screen.y);
++        CurrentMotion(&event);
+         post_event(BE_EVENT_MOUSE_MOVE, fCookie, &event);
+     }
+ 
+@@ -273,6 +277,19 @@ public:
+     }
+ 
+ private:
++    /* The mouse's own motion in the message being handled. The input server turns a relative
++     * device's "x" and "y" into "be:delta_x" and "be:delta_y", y upwards, for moves, presses
++     * and releases (InputServer.cpp, _SanitizeEvents); a move it makes for set_mouse_position,
++     * an absolute device's and app_server's own (transit) moves have none. */
++    void CurrentMotion(struct be_event *event)
++    {
++        BMessage *msg = Window()->CurrentMessage();
++
++        if (!msg) return;
++        event->dx = msg->GetInt32("be:delta_x", 0);
++        event->dy = -msg->GetInt32("be:delta_y", 0);
++    }
++
+     /* B_MOUSE_DOWN and B_MOUSE_UP carry the buttons held after the change. */
+     void UpdateButtons(BPoint where)
+     {
+@@ -280,6 +297,7 @@ private:
+         uint32 buttons = msg ? (uint32)msg->GetInt32("buttons", 0) : 0;
+         uint32 changed = buttons ^ fButtons;
+         BPoint screen = ConvertToScreen(where);
++        bool motion = true;
+ 
+         for (size_t i = 0; i < sizeof(kButtons) / sizeof(kButtons[0]); i++)
+         {
+@@ -289,6 +307,9 @@ private:
+             event.y = (int32)floorf(screen.y);
+             event.button = (int32)i;
+             event.down = (buttons & kButtons[i]) != 0;
++            /* The motion goes with the first change only, so it counts once. */
++            if (motion) CurrentMotion(&event);
++            motion = false;
+             post_event(BE_EVENT_MOUSE_BUTTON, fCookie, &event);
+         }
+         fButtons = buttons;
+diff --git a/dlls/winerenku.drv/event.c b/dlls/winerenku.drv/event.c
+index 891c8167..50e715b9 100644
+--- a/dlls/winerenku.drv/event.c
++++ b/dlls/winerenku.drv/event.c
+@@ -25,6 +25,7 @@
+ #include "config.h"
+ 
+ #include <math.h>
++#include <pthread.h>
+ 
+ #include "renku.h"
+ #include "wine/server.h"
+@@ -164,18 +165,55 @@ static HWND hwnd_from_cookie(uint64_t cookie)
+     return (HWND)(UINT_PTR)cookie;
+ }
+ 
+-static void send_mouse(HWND hwnd, DWORD flags, int x, int y, DWORD data)
++/* The pointer clipping that ClipCursor asks for, in screen coordinates. RenkuOS cannot keep
++ * the pointer in a rectangle, so the event thread moves it back when it leaves. */
++static pthread_mutex_t pointer_mutex = PTHREAD_MUTEX_INITIALIZER;
++static BOOL clipping;
++static RECT clip_rect;
++static BOOL cursor_hidden;
++
++/* Clamps x, y into the clipping rectangle; TRUE if they were outside it. */
++static BOOL clip_point(int *x, int *y)
++{
++    BOOL moved = FALSE;
++
++    pthread_mutex_lock(&pointer_mutex);
++    if (clipping)
++    {
++        int cx = max(min(*x, clip_rect.right - 1), clip_rect.left);
++        int cy = max(min(*y, clip_rect.bottom - 1), clip_rect.top);
++        moved = cx != *x || cy != *y;
++        *x = cx;
++        *y = cy;
++    }
++    pthread_mutex_unlock(&pointer_mutex);
++    return moved;
++}
++
++/* dx, dy: the mouse's own motion, for raw input. With SEND_HWMSG_RAWINPUT the server takes raw
++ * input's motion from the frames given here, not from the change of position, and reports
++ * none if there are none (server/queue.c, queue_mouse_message); the position still moves the
++ * cursor. So a program reading raw input (WM_INPUT) sees the mouse move even when the pointer
++ * stays where it is, at the edge of the screen or of the clipping. */
++static void send_mouse(HWND hwnd, DWORD flags, int x, int y, DWORD data, int dx, int dy)
+ {
+     INPUT input = {0};
++    struct raw_mouse raw = {0};
+ 
+     input.type = INPUT_MOUSE;
+     input.mi.dx = x;
+     input.mi.dy = y;
+     input.mi.mouseData = data;
+     input.mi.dwFlags = flags;
++    if (dx || dy)
++    {
++        raw.count = 1;
++        raw.data[0].x = dx;
++        raw.data[0].y = dy;
++    }
+     /* Hardware input uses screen coordinates for MOUSEEVENTF_ABSOLUTE, not the 0-65535 range
+      * of SendInput (server/queue.c, queue_mouse_message). */
+-    NtUserSendHardwareInput(hwnd, SEND_HWMSG_RAWINPUT, &input, 0);
++    NtUserSendHardwareInput(hwnd, SEND_HWMSG_RAWINPUT, &input, raw.count ? (LPARAM)&raw : 0);
+ }
+ 
+ /* win32u holds back pure moves sent through NtUserSendHardwareInput and sends them to the
+@@ -198,13 +236,15 @@ static void mouse_button(HWND hwnd, const struct be_event *event)
+     static const DWORD up_flags[] = { MOUSEEVENTF_LEFTUP, MOUSEEVENTF_RIGHTUP,
+                                       MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_XUP, MOUSEEVENTF_XUP };
+     DWORD data = 0;
++    int x = event->x, y = event->y;
+ 
+     if (event->button < 0 || event->button >= ARRAY_SIZE(down_flags)) return;
+     if (event->button == BE_BUTTON_X1) data = XBUTTON1;
+     if (event->button == BE_BUTTON_X2) data = XBUTTON2;
++    clip_point(&x, &y);
+     /* With the position, so that the click lands where the pointer is now. */
+     send_mouse(hwnd, (event->down ? down_flags : up_flags)[event->button] | MOUSEEVENTF_MOVE |
+-               MOUSEEVENTF_ABSOLUTE, event->x, event->y, data);
++               MOUSEEVENTF_ABSOLUTE, x, y, data, event->dx, event->dy);
+ }
+ 
+ static void mouse_wheel(HWND hwnd, const struct be_event *event)
+@@ -214,8 +254,8 @@ static void mouse_wheel(HWND hwnd, const struct be_event *event)
+     int y = (int)lroundf(-event->wheel_y * WHEEL_DELTA);
+     int x = (int)lroundf(event->wheel_x * WHEEL_DELTA);
+ 
+-    if (y) send_mouse(hwnd, MOUSEEVENTF_WHEEL, 0, 0, y);
+-    if (x) send_mouse(hwnd, MOUSEEVENTF_HWHEEL, 0, 0, x);
++    if (y) send_mouse(hwnd, MOUSEEVENTF_WHEEL, 0, 0, y, 0, 0);
++    if (x) send_mouse(hwnd, MOUSEEVENTF_HWHEEL, 0, 0, x, 0, 0);
+ }
+ 
+ static void send_scan(HWND hwnd, WORD scan, BOOL down)
+@@ -260,11 +300,18 @@ static void handle_event(const struct be_event *event)
+     switch (event->type)
+     {
+     case BE_EVENT_MOUSE_MOVE:
+-        send_mouse(hwnd, MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, event->x, event->y, 0);
++    {
++        int x = event->x, y = event->y;
++
++        /* Outside the clipping: the pointer goes back to its edge. The move that makes is
++         * inside, and has no motion of its own. */
++        if (clip_point(&x, &y)) be_set_mouse_position(x, y);
++        send_mouse(hwnd, MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, x, y, 0, event->dx, event->dy);
+         /* Consecutive moves are already merged in the queue; send this one now unless more
+          * events are waiting, which flush it themselves or come back here. */
+         if (!be_event_pending()) flush_mouse_motion();
+         break;
++    }
+     case BE_EVENT_MOUSE_BUTTON:
+         mouse_button(hwnd, event);
+         break;
+@@ -306,6 +353,62 @@ static void handle_event(const struct be_event *event)
+     }
+ }
+ 
++/***********************************************************************
++ *      ClipCursor (RENKU.@)
++ *
++ * clip is in screen coordinates (win32u passes the raw-DPI rectangle, dlls/win32u/input.c,
++ * process_wine_clipcursor). NULL ends the clipping; reset says the thread that clipped is gone,
++ * which ends it too. The server keeps Wine's cursor in the rectangle by itself (server/queue.c,
++ * update_desktop_cursor_pos); this keeps RenkuOS's pointer there.
++ */
++BOOL RENKU_ClipCursor(const RECT *clip, BOOL reset)
++{
++    TRACE("clip %s, reset %u\n", wine_dbgstr_rect(clip), reset);
++
++    pthread_mutex_lock(&pointer_mutex);
++    clipping = clip && !IsRectEmpty(clip);
++    if (clipping) clip_rect = *clip;
++    pthread_mutex_unlock(&pointer_mutex);
++    return TRUE;
++}
++
++/***********************************************************************
++ *      SetCursorPos (RENKU.@)
++ *
++ * x, y are screen coordinates: win32u has already moved Wine's cursor there (dlls/win32u/input.c,
++ * NtUserSetCursorPos). The move RenkuOS then sends lands where Wine's cursor already is, so it
++ * moves nothing and has no motion for raw input.
++ */
++BOOL RENKU_SetCursorPos(INT x, INT y)
++{
++    TRACE("%d, %d\n", x, y);
++    be_set_mouse_position(x, y);
++    return TRUE;
++}
++
++/***********************************************************************
++ *      SetCursor (RENKU.@)
++ *
++ * A NULL cursor hides the pointer (a game looking around with the mouse): the server sends one
++ * while the program's show count is below zero (server/queue.c, update_desktop_cursor_window).
++ * Any other shows it.
++ * The cursor's shape is not used yet: RenkuOS's own pointer shows for every one.
++ */
++void RENKU_SetCursor(HWND hwnd, HCURSOR cursor)
++{
++    BOOL hide = !cursor;
++
++    TRACE("hwnd %p, cursor %p\n", hwnd, cursor);
++
++    pthread_mutex_lock(&pointer_mutex);
++    if (hide != cursor_hidden)
++    {
++        cursor_hidden = hide;
++        be_show_cursor(!hide);
++    }
++    pthread_mutex_unlock(&pointer_mutex);
++}
++
+ /* The driver's event thread, started by DllMain on the PE side so that it is a Wine thread
+  * and may call win32u. It never returns. Everything it does is a server request that queues
+  * input or posts a message, so a program that stops reading its messages does not hold it
+diff --git a/dlls/winerenku.drv/renku.h b/dlls/winerenku.drv/renku.h
+index a3e83aa2..48984ba5 100644
+--- a/dlls/winerenku.drv/renku.h
++++ b/dlls/winerenku.drv/renku.h
+@@ -78,6 +78,9 @@ extern LRESULT RENKU_WindowMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+ /* event.c */
+ extern const WORD renku_keycode_to_scan[0x80];
+ extern NTSTATUS renku_unix_event_loop(void *arg);
++extern BOOL RENKU_ClipCursor(const RECT *clip, BOOL reset);
++extern void RENKU_SetCursor(HWND hwnd, HCURSOR cursor);
++extern BOOL RENKU_SetCursorPos(INT x, INT y);
+ 
+ /* keyboard.c */
+ extern const KBDTABLES *RENKU_KbdLayerDescriptor(HKL layout);
+diff --git a/dlls/winerenku.drv/renku_be.h b/dlls/winerenku.drv/renku_be.h
+index d1743bb3..7d7231a6 100644
+--- a/dlls/winerenku.drv/renku_be.h
++++ b/dlls/winerenku.drv/renku_be.h
+@@ -226,6 +226,10 @@ struct be_event
+     enum be_event_type type;
+     uint64_t cookie;          /* the window's, from be_window_create() */
+     int32_t x, y;             /* pointer position, screen coordinates */
++    int32_t dx, dy;           /* moves and buttons: how far the mouse itself moved, in the
++                               * input server's units (after its acceleration), y downwards;
++                               * 0 when the system moved the pointer (be_set_mouse_position) or
++                               * the device is absolute (a tablet) */
+     int32_t button;           /* enum be_mouse_button */
+     int32_t down;
+     int32_t keycode;          /* a Haiku raw key code (the "key" field of B_KEY_DOWN) */
+@@ -239,6 +243,14 @@ int be_event_pending(void);
+ /* Whether app_server reports one of this process's windows as active. */
+ int be_any_window_active(void);
+ 
++/* Moves the pointer to x, y (screen coordinates). The input server sends it as a move with no
++ * motion of the mouse's own (set_mouse_position, WindowScreen.h; InputServer.cpp,
++ * HandleSetMousePosition). It is asynchronous: moves already queued arrive first. */
++void be_set_mouse_position(int32_t x, int32_t y);
++/* Hides (show = 0) or shows the pointer while this team is active. app_server counts hides and
++ * shows per team (ServerApp.cpp, AS_HIDE_CURSOR); each call here must undo the last. */
++void be_show_cursor(int show);
++
+ /* The keymap chosen in RenkuOS's Keymap preferences, as the input server has it. */
+ enum be_key_table
+ {
+diff --git a/dlls/winerenku.drv/renku_main.c b/dlls/winerenku.drv/renku_main.c
+index add9f57f..5011bcfa 100644
+--- a/dlls/winerenku.drv/renku_main.c
++++ b/dlls/winerenku.drv/renku_main.c
+@@ -50,10 +50,12 @@ char *renku_utf8_from_wstr(const WCHAR *str)
+ 
+ /* Only what win32u cannot do without a window system is here; everything else is win32u's
+  * own default (dlls/win32u/driver.c). Keyboard and mouse input do not go through this table:
+- * the event thread (event.c) sends them; only the keyboard layout (keyboard.c) does. */
++ * the event thread (event.c) sends them; only the keyboard layout (keyboard.c) and the
++ * pointer (event.c: clipping, position and visibility) do. */
+ static const struct user_driver_funcs renku_funcs =
+ {
+     .pActivateWindow = RENKU_ActivateWindow,
++    .pClipCursor = RENKU_ClipCursor,
+     .pClipboardWindowProc = RENKU_ClipboardWindowProc,
+     .pCreateClientSurface = RENKU_CreateClientSurface,
+     .pCreateWindowSurface = RENKU_CreateWindowSurface,
+@@ -62,6 +64,8 @@ static const struct user_driver_funcs renku_funcs =
+     .pKbdLayerDescriptor = RENKU_KbdLayerDescriptor,
+     .pOpenGLInit = RENKU_OpenGLInit,
+     .pReleaseKbdTables = RENKU_ReleaseKbdTables,
++    .pSetCursor = RENKU_SetCursor,
++    .pSetCursorPos = RENKU_SetCursorPos,
+     .pSetWindowText = RENKU_SetWindowText,
+     .pUpdateDisplayDevices = RENKU_UpdateDisplayDevices,
+     .pVulkanInit = RENKU_VulkanInit,
 -- 
 2.47.3
 
