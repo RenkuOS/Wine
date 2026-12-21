@@ -34,11 +34,12 @@ downloads the upstream tarball (checksum pinned in the recipe) and applies the p
 
 ```
 app-emulation/wine/            drop-in replacement for the haikuports port directory
-  wine-12.0~rc2.recipe         REVISION=3
+  wine-12.0~rc2.recipe         REVISION=4
   patches/
-    wine-12.0~rc2.patchset     the 42 patches in PATCHES.md (this is the deliverable)
+    wine-12.0~rc2.patchset     the 43 patches in PATCHES.md (this is the deliverable)
   additional-files/
     wine.rdef.in               Deskbar icon/version resource template
+    windows-font-names.py      gives the Liberation fonts the Windows names (see Fonts)
 tools/                         scripts for maintaining the port (settings: tools/local.conf.example)
   devtree.sh                   make the dev tree: the tarball + the patchset, as git commits
   winework.sh                  the build-machine loop: push, build, test, sync, package, check
@@ -61,7 +62,7 @@ TODO.md                        what could make Wine better on RenkuOS
 
 ## The patchset
 
-Forty-two patches against pristine Wine 12.0-rc2: 1 from the upstream port, 2–42 local. Every
+Forty-three patches against pristine Wine 12.0-rc2: 1 from the upstream port, 2–43 local. Every
 patch, why it exists, and what was dropped in each rebase is in [PATCHES.md](PATCHES.md).
 
 ## Building
@@ -78,7 +79,7 @@ cd ~/haikuports
 haikuporter -y -j8 wine-12.0~rc2
 ```
 
-The package lands in `~/haikuports/packages/wine-12.0~rc2-3-x86_64.hpkg`.
+The package lands in `~/haikuports/packages/wine-12.0~rc2-4-x86_64.hpkg`.
 
 That plain `haikuporter` build is right for a first build. **Do not rebuild a changed port
 that way:** without `-c`, haikuporter does not re-apply a changed patchset, and the revision is
@@ -168,7 +169,7 @@ directory, so an installed builtin always wins.)
 ### Installing
 
 ```sh
-pkgman install ./wine-12.0~rc2-3-x86_64.hpkg
+pkgman install ./wine-12.0~rc2-4-x86_64.hpkg
 ```
 
 - **On RenkuOS, build it there.** A package built on RenkuOS requires the build machine's
@@ -176,12 +177,12 @@ pkgman install ./wine-12.0~rc2-3-x86_64.hpkg
   RenkuOS's system package is still named `haiku`).
   `haikuporter` bakes the build machine's system revision in as a floor, so an older system
   refuses to install it; newer is fine, as this is a userland package, not a kernel add-on. A
-  package built on another system with the same `wine-12.0~rc2-3` label does not install here,
+  package built on another system with the same `wine-12.0~rc2-4` label does not install here,
   so do not mix builds in one repository or on one machine.
   REVISIONs 11 to 16 were built on hrev60072+959 and require at least that; 11.21 REVISION 17
   and 11.22 REVISIONs 1 to 3 were built on hrev60072+1180 (nightly build 95), 11.23 REVISION 1
   on hrev60072+1418 (nightly build 105), whose kernel runs 32-bit Windows programs and sets
-  hardware breakpoints (patches 10 and 12), and 12.0~rc1 and 12.0~rc2 REVISIONs 1 to 3 on
+  hardware breakpoints (patches 10 and 12), and 12.0~rc1 and 12.0~rc2 REVISIONs 1 to 4 on
   hrev60072+2416 (nightly build 116), which they require. An older RenkuOS
   updates from the package repository in the
   [nightly release](https://github.com/RenkuOS/Source/releases/tag/nightly)
@@ -449,6 +450,7 @@ capture.
 
 | REVISION | Notes |
 |---|---|
+| 4 | Patch 43 shows OpenGL frames drawn by another process. Chromium-based programs (Steam's sign-in window) draw in a GPU process, into a child window that the browser process owns; RenkuOS cannot put one team's view into another team's window, so every frame was dropped and the window stayed black, without a GPU (llvmpipe) as well as with one. The drawing process now hands each frame to the owner through a shared area (three slots, one queued message), and the owner shows it. **This is an interim**: upstream's external swapchains (`d3dkmt_swapchain_create_remote()`) do the same with dma-bufs, and the patch is to be removed once every RenkuOS system shares buffers between teams as dma-bufs and they work there ([docs/REMOTE-SURFACE-PLAN.md](docs/REMOTE-SURFACE-PLAN.md)). Vulkan is not forwarded yet, so with DXVK in a prefix such a window is black again. Fonts: DirectWrite, which Chromium uses, does not apply Wine's font substitutes, so Arial, Times New Roman, Courier New, Segoe UI and `sans-serif` measured 0×0 in Steam's sign-in page (on the build VM and on an RX 9060 XT), its text fields were 0 px high and took no typing. The recipe now ships Liberation 2.1.5 renamed to Arial, Times New Roman and Courier New, four styles each, in Wine's fonts directory, which every prefix loads, as Proton does (`windows-font-names.py`, *Fonts* below); it needs `fonttools_python3.14` to build. From the build tree on the RenkuOS build VM (nightly 116, hrev60072+2416, llvmpipe), 2026-12-21, three runs each: remoteglprobe 16/16 on OpenGL and 12/12 through Direct3D 11 (wined3d), vkwin32probe 50/50, glprobe 29/29, d3dprobe 8/8. The patchset applies to pristine 12.0-rc2 and gives tree `79689b6f`, the dev tree's. **Built** clean on the build VM, 2026-12-21: the work tree's tree is `79689b6f`; the package has the 12 fonts in `data/wine/fonts` and Liberation's licence in `documentation/packages/wine/liberation-fonts`; `checkpkg` OK (only `/packages/wine-12.0~rc2-4/`, 28 times). **The package is not yet installed or tested anywhere, and Steam's typing with these fonts is not yet tested**; not verified: Vulkan, a child of a third process, an owner that stops answering. Steam's GPU process still starts only with `-cef-disable-sandbox`. |
 | 3 | Patch 42 gives raw input the mouse's motion and lets programs move, clip and hide the pointer. Programs that turn their camera from raw input got 0, 0 for every move, because the driver flagged its moves `SEND_HWMSG_RAWINPUT` without supplying the motion; Way of the Hunter 2's camera never moved, though its menus worked. The motion comes from the input server's `be:delta_x`/`be:delta_y`; `SetCursorPos`, `ClipCursor` and `SetCursor` are new, and `RENKU_LIBS` adds `-lgame` for `set_mouse_position()`. A copy of the installed REVISION 1 with this patch's `winerenku.so` was tested once with the game on an RX 9060 XT (hrev60072+2416): the person saw the camera turn, the pointer hidden while looking around, and the menus working. The patchset applies to pristine 12.0-rc2 and gives tree `66b14756`, the dev tree's. **Built** clean on the build VM (nightly 116, hrev60072+2416), 2026-12-20: the work tree's tree is `66b14756`; `winerenku.so` needs `libgame.so`; `checkpkg` OK (only `/packages/wine-12.0~rc2-3/`, 28 times). **The package itself is not yet installed or tested anywhere** (nor was REVISION 2's); not verified: `ClipCursor`'s pointer moves, motion at a screen edge, tablets, cursor shapes. |
 | 2 | Patch 41 makes wineserver wait with kqueue. configure looked for `kqueue()` only in the C library and RenkuOS has it in libbsd, so the server's main loop called `poll()` on every descriptor it watches each time it woke: with a game running, 791 descriptors per call, for three to five ready ones, and wineserver used a whole core, 99% in the kernel. configure now finds kqueue in libbsd and only the server is compiled and linked with it; ntdll's kqueue code needs `EVFILT_USER`, which RenkuOS's kqueue lacks, so `config.h` doesn't define `HAVE_KQUEUE`. The first REVISION 2 build defined it there and stopped in `dlls/ntdll/unix/sync.c` (`EVFILT_USER` undeclared). A server built by hand from the same patch used 65 ms of CPU in 3 s with a game on an RX 9060 XT, against about 3000 ms before. The patchset applies to pristine 12.0-rc2 and gives tree `1c43ace1`, the dev tree's. **Built** clean on the build VM (nightly 116, hrev60072+2416), 2026-12-20: the work tree's tree is `1c43ace1`; `config.h` leaves `HAVE_KQUEUE` undefined; the server alone gets `-DHAVE_KQUEUE` and `-lbsd`, and `bin/wineserver` needs `libbsd.so` and imports `kqueue` and `kevent`; `checkpkg` OK (only `/packages/wine-12.0~rc2-2/`, 28 times). **The package is not yet installed or tested anywhere**; not verified: descriptor types other than pipes and sockets, and the `poll()` fallback after a refused change. |
 | 1 | The 36 patches of 12.0~rc1 REVISION 1 moved to Wine 12.0-rc2 with `tools/rebase.sh`; all applied without conflicts. The GDI (111), OpenGL (41) and Vulkan (48) driver interfaces are unchanged; rc2 adds a `layered` flag to win32u's `client_surface`, which win32u fills in itself. Four new patches (37 to 40) fix the network information Wine reports on RenkuOS. Steam's sign-in window stayed black under 12.0~rc1 ("Unexpected Transport Error (0x3014)"): its client logged `GetAdaptersAddresses failed: 1`, `GetExtendedTcpTable()` failed with `ERROR_NOACCESS`, and it rejected every connection from its web helper ("WebUITransport: Connection rejected"); that the TCP table is what it checks is not verified (Steam is closed source). The causes were a null `ifa_addr` from `getifaddrs()` (patch 37), no route table (patch 38), every socket reported ESTABLISHED (patch 39), and the interface table patch 1 left mostly empty (patch 40). The new probe `docs/probes/netprobe.c` checks both calls: with the installed 12.0~rc1 both fail; from the 12.0-rc2 build tree on the RenkuOS build VM (nightly 116), 2026-12-17, it passed 10/10 (the network card with its type, MTU, hardware address, address and gateway, loopback, and the TCP table with a LISTEN listener and both ends of a loopback connection ESTABLISHED, owned by the probe). Pristine 12.0-rc2 is upstream's `wine-12.0-rc2` tree (`6c3d7049`); the patchset applies to it and gives tree `8c0e60ac`, the dev tree's. **Built** clean on the build VM, 2026-12-17: the work tree's tree is `8c0e60ac`, `checkpkg` OK (only `/packages/wine-12.0~rc2-1/`, 28 times). **Not yet installed or tested on hardware, and Steam not yet retested.** |
@@ -536,3 +538,21 @@ because it serves only something this port does not build, the patch keeps its a
 commit body says what was removed; the *Dropped* sections of [PATCHES.md](PATCHES.md) list it. X512's "Add Wayland
 input header" was used through 11.21 REVISION 7, and Ken Mays' "Opensound support" through
 REVISION 15. The recipe is derived from the haikuports `app-emulation/wine` recipe.
+
+### Fonts
+
+Since 12.0~rc2 REVISION 4 the package carries Arial, Times New Roman and Courier New in four
+styles each, in Wine's own fonts folder, which Wine loads into every prefix. **They are not
+those fonts:** they are the [Liberation fonts](https://github.com/liberationfonts/liberation-fonts)
+2.1.5 (Sans, Serif, Mono), which have the same metrics, renamed for programs that ask for the
+Windows fonts by name, as Proton does. Wine ships none of the three, and DirectWrite, which
+Chromium and so every CEF program draws text with, finds a family only by its own name (Wine's
+font substitutes reach GDI only): Steam's sign-in fields had no line height, and typing showed
+nothing. `additional-files/windows-font-names.py` changes only the naming records (family,
+full and PostScript names as the Windows fonts have them, and a description saying what the
+font really is); outlines, hinting and metrics are Liberation's release. The fonts are under
+the **SIL Open Font License 1.1**, copyright 2010 Google Corporation and 2012 Red Hat, Inc.,
+with the Reserved Font Names Liberation, Arimo, Tinos and Cousine, none of which the renamed
+fonts use; the licence, authors and README go with the package in
+`documentation/packages/wine/liberation-fonts/`. A real Arial installed in a prefix's
+`windows\Fonts` is loaded as well; which of the two a program then gets is not verified.

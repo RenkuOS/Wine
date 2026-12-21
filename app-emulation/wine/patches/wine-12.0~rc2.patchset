@@ -1,7 +1,7 @@
 From 22d74d91487f3dc87194eb65b17181bfaffd2c9d Mon Sep 17 00:00:00 2001
 From: X512 <danger_mail@list.ru>
 Date: Sun, 3 May 2026 11:49:20 +0200
-Subject: [PATCH 01/42] 11.8 patches
+Subject: [PATCH 01/43] 11.8 patches
 
 [rations: rebased onto wine-11.19. system.c: kept upstream's new <assert.h> include alongside the Haiku OS.h block. signal_x86_64.c: dropped the comment-only //#ifndef/#endif pair around usr1_handler, which upstream rewrote (new !data->teb branch); no functional change. thread.c: also renamed spawn_thread around the OS.h include, since 11.19 adds a static spawn_thread() that clashes with Haiku's.]
 
@@ -775,7 +775,7 @@ index f800c0f7..ad509c18 100644
 From 70a5eba26160c6f48dd434f19cad12f2a30f7b02 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 19 Jul 2026 22:04:22 +1000
-Subject: [PATCH 02/42] Run static initializers in Winelib modules on Haiku
+Subject: [PATCH 02/43] Run static initializers in Winelib modules on Haiku
 
 Haikus libroot has neither dladdr1() nor dlinfo(), so __wine_init_so_dll()
 compiled to an empty function and no static constructor in any Winelib module
@@ -892,7 +892,7 @@ index 88d00d1f..f4ab87b1 100644
 From de2aa904665a8a659e8ac24f84afc041baab08b6 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 20 Jul 2026 17:47:27 +1000
-Subject: [PATCH 03/42] loader: find the loader path via find_path() on Haiku
+Subject: [PATCH 03/43] loader: find the loader path via find_path() on Haiku
 
 Haiku has no /proc, so get_self_exe() returned NULL and the loader fell
 back to resolving argv[0]. That works for any invocation carrying a
@@ -941,7 +941,7 @@ index ca55eb11..43d5f150 100644
 From a6b3d958f60b86121787d6dda7dc145975ad0cfd Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 27 Jul 2026 01:36:07 +1000
-Subject: [PATCH 04/42] dxgi: Wait for a refresh interval in
+Subject: [PATCH 04/43] dxgi: Wait for a refresh interval in
  IDXGIOutput::WaitForVBlank().
 
 WaitForVBlank() printed a FIXME and returned E_NOTIMPL immediately,
@@ -1024,7 +1024,7 @@ index e828ed0d..9690dee6 100644
 From c49e8686d8542ba3d8edfaa70799cce2aa32e232 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:24 +1000
-Subject: [PATCH 05/42] sechost: Report no failure actions in
+Subject: [PATCH 05/43] sechost: Report no failure actions in
  QueryServiceConfig2W.
 
 services.exe doesn't keep a service's failure actions: ChangeServiceConfig2W accepts them with a
@@ -1089,7 +1089,7 @@ index f05fd2d7..20a7fb17 100644
 From c571c5c19f0344a570288e7c0987befac4b1076b Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:45 +1000
-Subject: [PATCH 06/42] msiexec, rundll32: Declare Windows 10 compatibility in
+Subject: [PATCH 06/43] msiexec, rundll32: Declare Windows 10 compatibility in
  their manifests.
 
 Windows 8.1 and later report Windows 8 (6.2) to a program whose manifest doesn't list the newer
@@ -1200,7 +1200,7 @@ index 00000000..07b215a1
 From 9510f064790ebc955da99f3102229dc608e305dc Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 10:50:10 +1000
-Subject: [PATCH 07/42] server: Detach asyncs from a queue before terminating
+Subject: [PATCH 07/43] server: Detach asyncs from a queue before terminating
  them in free_async_queue().
 
 free_async_queue() terminated each async while it was still linked into
@@ -1267,7 +1267,7 @@ index ae51b2f7..691b7984 100644
 From ad274b95a93857a4894709a35d65dc2763a17323 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:03:38 +1000
-Subject: [PATCH 08/42] ntdll, server: Deliver signals to specific threads on
+Subject: [PATCH 08/43] ntdll, server: Deliver signals to specific threads on
  Haiku.
 
 get_unix_tid() had no Haiku branch and returned -1, so the server could
@@ -1347,7 +1347,7 @@ index d014847e..4bf2c503 100644
 From 4eeb7cb7da5eb5635f97ebd1cbf25993a8153365 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:12:19 +1000
-Subject: [PATCH 09/42] winegcc: Do not link with -ldl on Haiku.
+Subject: [PATCH 09/43] winegcc: Do not link with -ldl on Haiku.
 
 Haiku provides dlopen() and friends in libroot and ships no libdl, so
 every Winelib link failed unless an empty libdl.a was put in place by
@@ -1378,7 +1378,7 @@ index ad509c18..eb83446b 100644
 From de9f68cfd0a0264cfe3586697549681137deab96 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
-Subject: [PATCH 10/42] ntdll: Support WoW64 (32-bit code) on Haiku.
+Subject: [PATCH 10/43] ntdll: Support WoW64 (32-bit code) on Haiku.
 
 32-bit Windows code needs a 32-bit code selector and a per-thread %fs
 segment whose base is the 32-bit TEB. Stock Haiku has neither an LDT nor
@@ -1712,7 +1712,7 @@ index af6e579c..eb8ad29b 100644
 From 139f5b42f363903e65aafcc5cc7c05ee68402fcf Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
-Subject: [PATCH 11/42] ntdll, server: Use the xattr functions from libgnu on
+Subject: [PATCH 11/43] ntdll, server: Use the xattr functions from libgnu on
  Haiku.
 
 The Haiku port disabled HAVE_SYS_XATTR_H in ntdll and the server. Wine
@@ -1808,7 +1808,7 @@ index 00937a48..519d6c14 100644
 From fc8a003a4486ae25d988370429aeaccab3f595ac Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 16 Oct 2026 14:27:35 +1000
-Subject: [PATCH 12/42] ntdll, server: Support hardware breakpoints on Haiku.
+Subject: [PATCH 12/43] ntdll, server: Support hardware breakpoints on Haiku.
 
 Copy protection such as PACE (iLok) sets Dr0-Dr3 and Dr7 on its own
 threads with SetThreadContext and expects EXCEPTION_SINGLE_STEP when a
@@ -2088,7 +2088,7 @@ index 861433f9..aed37f2a 100644
 From 61e0683f6f74b2d136863557eddd3114c746e8b0 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
-Subject: [PATCH 13/42] winerenku.drv: Add a native RenkuOS (Be API) graphics
+Subject: [PATCH 13/43] winerenku.drv: Add a native RenkuOS (Be API) graphics
  driver.
 
 Every Wine port for Haiku-family systems draws through winewayland.drv,
@@ -3773,7 +3773,7 @@ index 00000000..8e499aee
 From c144cbc4522a138a5bbd375e441a31c6d7227b8f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
-Subject: [PATCH 14/42] explorer: Try the RenkuOS driver first.
+Subject: [PATCH 14/43] explorer: Try the RenkuOS driver first.
 
 explorer picks the graphics driver from default_driver when the prefix
 sets none. Put "renku" (winerenku.drv) at its head.
@@ -3812,7 +3812,7 @@ index ce70c5dd..f0956929 100644
 From 6ffc2a379dbc411b4f63979e32fb174901e0cd38 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 11:21:19 +1000
-Subject: [PATCH 15/42] winerenku.drv: Keyboard and mouse input, activation,
+Subject: [PATCH 15/43] winerenku.drv: Keyboard and mouse input, activation,
  and the decorator.
 
 The first stage drew windows but took no input, and its windows could
@@ -5319,7 +5319,7 @@ index 8e499aee..e7305319 100644
 From cd4b559b6b46f010edcd1e4fe45edd65b0774db3 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 12:48:32 +1000
-Subject: [PATCH 16/42] winerenku.drv: Keyboard layout from the RenkuOS keymap.
+Subject: [PATCH 16/43] winerenku.drv: Keyboard layout from the RenkuOS keymap.
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -6046,7 +6046,7 @@ index 665f3048..3176d6b1 100644
 From 84f716c5f656baa07d53b8a99b30c5e0d69228c0 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 18:48:25 +1000
-Subject: [PATCH 17/42] winerenku.drv: Text clipboard, both ways, with
+Subject: [PATCH 17/43] winerenku.drv: Text clipboard, both ways, with
  RenkuOS's.
 
 Wine's clipboard and RenkuOS's system clipboard were separate: text
@@ -6537,7 +6537,7 @@ index 3176d6b1..fc428255 100644
 From 502c8a3723c61e4d679547fe1645e059308d36ba Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 19:52:17 +1000
-Subject: [PATCH 18/42] winerenku.drv: OpenGL through EGL.
+Subject: [PATCH 18/43] winerenku.drv: OpenGL through EGL.
 
 The driver had no OpenGL, and wined3d, and with it every Direct3D
 program, could not create a device: plug-in editors that draw with GL
@@ -7747,7 +7747,7 @@ index e7305319..c1b9a0b2 100644
 From 0bd3ce51f5320ba0049572edc284703df01e0c1f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 12 Nov 2026 12:36:22 +1000
-Subject: [PATCH 19/42] winerenku.drv: Show a window in a view of another
+Subject: [PATCH 19/43] winerenku.drv: Show a window in a view of another
  program.
 
 A plug-in host shows a bridged Windows plug-in's editor inside its own
@@ -8956,7 +8956,7 @@ index c1b9a0b2..fc986d6b 100644
 From c99d7ade6a2ae8ffa2fcc0cd2ebb0fe6adcfd1c1 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:18 +1000
-Subject: [PATCH 20/42] winemediakit.drv: Add a Media Kit audio driver
+Subject: [PATCH 20/43] winemediakit.drv: Add a Media Kit audio driver
  (playback).
 
 The only audio driver the RenkuOS port builds is wineoss, and it needs OSS
@@ -11125,7 +11125,7 @@ index 00000000..dcb6d8f1
 From 7d29e8be7232ffd2039eacfea2a8bc211850906a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 11:21:13 +1000
-Subject: [PATCH 21/42] winemediakit.drv: Capture through BMediaRecorder.
+Subject: [PATCH 21/43] winemediakit.drv: Capture through BMediaRecorder.
 
 The driver offered no capture endpoint, so programs that record (voice
 chat, tuners, recorders) found no microphone.
@@ -12082,7 +12082,7 @@ index dcb6d8f1..914f065d 100644
 From e43379680c1bd772cafd8acb392d6ef41c8ad58a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:25 +1000
-Subject: [PATCH 22/42] mmdevapi: Try the Media Kit driver first.
+Subject: [PATCH 22/43] mmdevapi: Try the Media Kit driver first.
 
 mmdevapi picks the audio driver from default_list when the prefix sets
 none (HKCU\Software\Wine\Drivers, Audio). Put "mediakit"
@@ -12129,7 +12129,7 @@ index 70eace86..e3bf759e 100644
 From bcd7e6bdcfdb8ba8367a0bc41185ad23ca955cc4 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 14:57:02 +1000
-Subject: [PATCH 23/42] winemediakit.drv: Lower the latency of shared streams.
+Subject: [PATCH 23/43] winemediakit.drv: Lower the latency of shared streams.
 
 A guitar amplifier simulator played through the driver, in its "low
 latency" WASAPI mode at its smallest buffer, was audibly late. The
@@ -12501,7 +12501,7 @@ index 914f065d..7ef59d2f 100644
 From 577cfad78d2cb1ddd10b03ff30701924a962bf26 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
-Subject: [PATCH 24/42] winemediakit.drv: Play exclusive streams straight to
+Subject: [PATCH 24/43] winemediakit.drv: Play exclusive streams straight to
  the sound card.
 
 Shared streams go through the system mixer, and its buffer comes on top
@@ -13104,7 +13104,7 @@ index 7ef59d2f..503ca24a 100644
 From 14ebefe9084c9ae56f73025b3912a92dd72babf8 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
-Subject: [PATCH 25/42] mmdevapi: Let winemediakit.drv take event-driven
+Subject: [PATCH 25/43] mmdevapi: Let winemediakit.drv take event-driven
  exclusive streams.
 
 adjust_timing() refuses every event-driven exclusive stream with
@@ -13153,7 +13153,7 @@ index e22dae1b..e5b5fe4c 100644
 From 8be7917f2591dcb68b2c4ac91ceed5474c86f489 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 16:50:38 +1000
-Subject: [PATCH 26/42] winemediakit.drv: Let an exclusive stream have fewer
+Subject: [PATCH 26/43] winemediakit.drv: Let an exclusive stream have fewer
  channels than the device.
 
 A program that uses only the first input of a stereo interface opens an
@@ -13307,7 +13307,7 @@ index 503ca24a..48466c03 100644
 From dc1ecf32fda03d791fed54ef48b7249d2a8436e5 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 27/42] server: Set thread priorities on Haiku.
+Subject: [PATCH 27/43] server: Set thread priorities on Haiku.
 
 apply_thread_priority() had no Haiku version, so every Wine thread ran at
 B_NORMAL_PRIORITY whatever the program asked for. An audio program's
@@ -13463,7 +13463,7 @@ index aed37f2a..42bd49cb 100644
 From 9885e565cc602bdf59b0b2fd2ce7efc28b6ef219 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 28/42] avrt: Give MMCSS audio tasks a real-time priority on
+Subject: [PATCH 28/43] avrt: Give MMCSS audio tasks a real-time priority on
  Haiku.
 
 AvSetMmThreadCharacteristics() was a stub. On Windows, MMCSS runs an audio
@@ -13790,7 +13790,7 @@ index 00000000..20e14bf6
 From 23faa4b306188c7fa348b5d3f3e25a4adbfda33a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 29/42] winemediakit.drv: Run the event thread in the real-time
+Subject: [PATCH 29/43] winemediakit.drv: Run the event thread in the real-time
  band.
 
 The stream's event thread wakes the client at every period. It ran at
@@ -13862,7 +13862,7 @@ index 48466c03..946aa068 100644
 From 4133e35c26c3aa64a1e424ae520ebc67397c190b Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 18:46:45 +1000
-Subject: [PATCH 30/42] winemediakit.drv: Fix exclusive streams whose period is
+Subject: [PATCH 30/43] winemediakit.drv: Fix exclusive streams whose period is
  not the device's buffer.
 
 An exclusive stream's buffer is one period, which the device's buffers
@@ -14109,7 +14109,7 @@ index 946aa068..0a018c01 100644
 From 45d13ff38acca3ef6ff0d093fa6dd6358a320427 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 09:39:54 +1000
-Subject: [PATCH 31/42] winemediakit.drv: Keep exclusive events in the card's
+Subject: [PATCH 31/43] winemediakit.drv: Keep exclusive events in the card's
  time, and capture as the input comes.
 
 A duplex program (an amplifier simulator, JUCE's WASAPI loop in exclusive
@@ -14416,7 +14416,7 @@ index 0a018c01..038c1755 100644
 From b4cff1f7b44b81ba501e3199670327d48d86fa72 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 22 Nov 2026 16:33:28 +1000
-Subject: [PATCH 32/42] dwrite: Use the DOS path of a GDI font's file in
+Subject: [PATCH 32/43] dwrite: Use the DOS path of a GDI font's file in
  CreateFontFaceFromHdc().
 
 GetFontFileInfo() reports the font file of a drive path in NT form,
@@ -14481,7 +14481,7 @@ index 4a4e942c..52911fa2 100644
 From 4ca1be6e7cdf5725ea898dc47f38ca3967b02ef5 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 21:08:04 +1000
-Subject: [PATCH 33/42] winevulkan: Add VK_RENKU_surface, unexposed.
+Subject: [PATCH 33/43] winevulkan: Add VK_RENKU_surface, unexposed.
 
 The RenkuOS surface extension, which the Vulkan headers, loader and
 Mesa built for RenkuOS provide: vkCreateSurfaceRENKU() makes a surface
@@ -14674,7 +14674,7 @@ index 7d724b4c..0f2fdb6f 100644
 From cff2b90c844113a6bdf1a7d42482e6e3fab82413 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 21:43:57 +1000
-Subject: [PATCH 34/42] winerenku.drv: Vulkan surfaces through
+Subject: [PATCH 34/43] winerenku.drv: Vulkan surfaces through
  VK_RENKU_surface.
 
 Vulkan programs had no surface in a window: the driver offered no
@@ -15542,7 +15542,7 @@ index fc986d6b..66036952 100644
 From 5575fc43d0fdf11f4eaa30f137ffdb3ae10ede82 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 26 Nov 2026 10:53:03 +1000
-Subject: [PATCH 35/42] winerenku.drv: Take a window's driver messages only
+Subject: [PATCH 35/43] winerenku.drv: Take a window's driver messages only
  from this team.
 
 Any program on RenkuOS can send a message to any window's port. A
@@ -15637,7 +15637,7 @@ index f2565ad8..0b08a96e 100644
 From 97ae88635fe1ca4d9df48b6596d6ffe8b9cd5b7f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 30 Nov 2026 22:11:36 +1000
-Subject: [PATCH 36/42] loader, wine: RTLD_NODELETE is 0 on RenkuOS.
+Subject: [PATCH 36/43] loader, wine: RTLD_NODELETE is 0 on RenkuOS.
 
 Wine 11.23 loads ntdll.so with RTLD_NOW | RTLD_NODELETE, in
 loader/main.c and tools/wine/wine.c (upstream f45ae241718, "loader:
@@ -15695,7 +15695,7 @@ index d227ebcc..ac2e47c6 100644
 From 2cf6b97d7068a20b5b56828a789fce9fe5d74d46 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 17 Dec 2026 01:14:34 +1000
-Subject: [PATCH 37/42] nsiproxy: Skip interfaces without an address in the
+Subject: [PATCH 37/43] nsiproxy: Skip interfaces without an address in the
  IPv6 scope table.
 
 get_ipv6_addr_scope_table() reads cur->ifa_addr->sa_family for every
@@ -15748,7 +15748,7 @@ index 0b3a8ab5..908235f7 100644
 From e1642765777596acf1d5022750e40b4306cfbac9 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 17 Dec 2026 01:16:53 +1000
-Subject: [PATCH 38/42] nsiproxy: Read the routing table on RenkuOS.
+Subject: [PATCH 38/43] nsiproxy: Read the routing table on RenkuOS.
 
 ipv4_forward_enumerate_all() and ipv6_forward_enumerate_all() know
 /proc/net/route (Linux) and the NET_RT_DUMP sysctl (BSD, macOS) only.
@@ -15979,7 +15979,7 @@ index 6c4d5808..59951bb9 100644
 From 5e61356677b65bc5755f6a5372cd4d632d6bb2bf Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 17 Dec 2026 01:17:32 +1000
-Subject: [PATCH 39/42] server: Report TCP connection states on RenkuOS.
+Subject: [PATCH 39/43] server: Report TCP connection states on RenkuOS.
 
 get_tcp_socket_state() asks the kernel with getsockopt(TCP_INFO).
 RenkuOS has no TCP_INFO, so the HaikuPorts port (patch 1, X512) skips
@@ -16050,7 +16050,7 @@ index 85760c83..a099eeca 100644
 From 2168c358a7f02453a7ad7861dac6831da762b4a2 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 17 Dec 2026 01:23:10 +1000
-Subject: [PATCH 40/42] nsiproxy: Fill in the interface table on RenkuOS.
+Subject: [PATCH 40/43] nsiproxy: Fill in the interface table on RenkuOS.
 
 The HaikuPorts port (patch 1, X512) left the interface table mostly
 empty on RenkuOS:
@@ -16226,7 +16226,7 @@ index 56e476cd..03c3bb6f 100644
 From fe5020752b3fe6a525fde778415cdce64cef3ee9 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 20 Dec 2026 14:52:43 +1000
-Subject: [PATCH 41/42] server: Wait with kqueue on Haiku.
+Subject: [PATCH 41/43] server: Wait with kqueue on Haiku.
 
 The server's main loop had no event backend on Haiku: configure looks for
 kqueue() in the C library, and Haiku has it in libbsd, so the server called
@@ -16374,7 +16374,7 @@ index 519d6c14..87ec5705 100644
 From 5d436f9b02cf54951f4792b14c6f5746e40122af Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 20 Dec 2026 22:39:34 +1000
-Subject: [PATCH 42/42] winerenku.drv: Give raw input the mouse's motion; clip,
+Subject: [PATCH 42/43] winerenku.drv: Give raw input the mouse's motion; clip,
  move and hide the pointer.
 
 Way of the Hunter 2 (Unreal Engine 5) turns its camera from raw input
@@ -16811,6 +16811,694 @@ index add9f57f..5011bcfa 100644
      .pSetWindowText = RENKU_SetWindowText,
      .pUpdateDisplayDevices = RENKU_UpdateDisplayDevices,
      .pVulkanInit = RENKU_VulkanInit,
+-- 
+2.47.3
+
+
+From 188a080b27b1f8b9d5bb3b6bb9c57483fc880c90 Mon Sep 17 00:00:00 2001
+From: rations <ehqcar@proton.me>
+Date: Mon, 21 Dec 2026 15:13:52 +1000
+Subject: [PATCH 43/43] winerenku.drv: Show GL frames drawn by another process
+ (interim).
+
+Steam's sign-in window stayed black, and so does every program whose
+OpenGL or Direct3D (through wined3d) frames are drawn by a process other
+than the window's owner: Chromium's GPU process draws into a child
+window that its browser process made. A view cannot go into another
+team's BWindow, and win32u gives a process no window surface for another
+process's window (update_visible_region, dlls/win32u/dce.c), so every
+frame was dropped. That happens with and without a GPU.
+
+The drawing process now copies each frame into an area of its own
+(be_shared.cpp) and posts WM_RENKU_REMOTE_FRAME with the area's id to the
+window. The owning process maps the area on the window's thread and
+shows the newest frame through a client surface of its own for the
+window, as for a window it draws itself, so the frame survives being
+covered. The area holds a header and three frame slots: the sender never
+writes the slot being read or the newest one, the receiver rechecks the
+newest after marking it, and only one message is queued at a time, so a
+busy owner skips frames instead of queueing them and the sender never
+waits. The receiver trusts nothing in the area but pixels: it copies
+the header and checks every size and offset against the mapping's real
+size. The owner unmaps when the window or the drawing surface goes.
+
+This is interim. Upstream Wine solves the same problem with external
+swapchains (d3dkmt_swapchain_create_remote, dlls/win32u/d3dkmt.c), with
+images shared as dma-bufs. On RenkuOS only a GPU driver that exports its
+buffers gives dma-bufs, and software rendering has none. Drop this patch
+once every RenkuOS system shares buffers as dma-bufs and win32u's
+external swapchains work on it.
+
+Tested on the build VM (RenkuOS hrev60072+2416, llvmpipe, no GPU) from
+the build tree, three runs each: remoteglprobe (a child window of another
+process drawn with GL) 16 of 16, and 12 of 12 through Direct3D 11 on
+wined3d, where the installed REVISION 1 showed 808080 in 4 and 2 of them;
+vkwin32probe 50/50, glprobe 29/29, d3dprobe 8/8, unchanged. An earlier
+version (before patch 42) passed remoteglprobe on an RX 9060 XT, and
+showed Steam's sign-in window there and on the VM.
+
+Not verified: Vulkan. A Vulkan swapchain drawn by another process still
+shows nothing (DXVK in the prefix makes Steam's window black again): the
+WSI presents into a view that has no window, and app_server does not
+draw a view bitmap into an offscreen BBitmap, so the driver cannot read
+the frame back. A child window of a third process (neither the drawer
+nor the top-level's owner), and an owner that stops answering for long,
+are untested.
+---
+ dlls/winerenku.drv/Makefile.in   |   2 +
+ dlls/winerenku.drv/be_shared.cpp |  64 ++++++
+ dlls/winerenku.drv/opengl.c      |  44 ++++
+ dlls/winerenku.drv/remote.c      | 351 +++++++++++++++++++++++++++++++
+ dlls/winerenku.drv/renku.h       |  15 ++
+ dlls/winerenku.drv/renku_be.h    |   8 +
+ dlls/winerenku.drv/window.c      |   9 +
+ 7 files changed, 493 insertions(+)
+ create mode 100644 dlls/winerenku.drv/be_shared.cpp
+ create mode 100644 dlls/winerenku.drv/remote.c
+
+diff --git a/dlls/winerenku.drv/Makefile.in b/dlls/winerenku.drv/Makefile.in
+index 742624c1..85cb6973 100644
+--- a/dlls/winerenku.drv/Makefile.in
++++ b/dlls/winerenku.drv/Makefile.in
+@@ -11,6 +11,7 @@ SOURCES = \
+ 	be_host.cpp \
+ 	be_keymap.cpp \
+ 	be_opengl.cpp \
++	be_shared.cpp \
+ 	be_window.cpp \
+ 	clipboard.c \
+ 	display.c \
+@@ -18,6 +19,7 @@ SOURCES = \
+ 	event.c \
+ 	keyboard.c \
+ 	opengl.c \
++	remote.c \
+ 	renku_main.c \
+ 	surface.c \
+ 	vulkan.c \
+diff --git a/dlls/winerenku.drv/be_shared.cpp b/dlls/winerenku.drv/be_shared.cpp
+new file mode 100644
+index 00000000..eb08103e
+--- /dev/null
++++ b/dlls/winerenku.drv/be_shared.cpp
+@@ -0,0 +1,64 @@
++/*
++ * RenkuOS driver: memory shared with another Wine process
++ *
++ * Copyright 2026 rations
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#if 0
++#pragma makedep unix
++#endif
++
++#include "be_private.h"
++
++#include <OS.h>
++
++/* Areas: one team creates, others clone it by its id. A clone stays valid after the creator
++ * deletes its area (both map the same memory, freed with the last of them). */
++
++int be_shared_create(size_t size, void **bits)
++{
++    area_id area;
++
++    size = (size + B_PAGE_SIZE - 1) & ~((size_t)B_PAGE_SIZE - 1);
++    /* B_CLONEABLE_AREA: without it another team's clone_area() fails with B_NOT_ALLOWED
++     * (src/system/kernel/vm/vm.cpp, vm_clone_area). */
++    area = create_area("winerenku remote frames", bits, B_ANY_ADDRESS, size, B_NO_LOCK,
++                       B_READ_AREA | B_WRITE_AREA | B_CLONEABLE_AREA);
++    return area < B_OK ? -1 : area;
++}
++
++int be_shared_open(int id, void **bits, size_t *size)
++{
++    area_info info;
++    area_id clone;
++
++    clone = clone_area("winerenku remote frames", bits, B_ANY_ADDRESS, B_READ_AREA | B_WRITE_AREA, id);
++    if (clone < B_OK) return -1;
++    /* The clone is this team's own, so its size can be read whatever the creator allows. */
++    if (get_area_info(clone, &info) != B_OK)
++    {
++        delete_area(clone);
++        return -1;
++    }
++    *size = info.size;
++    return clone;
++}
++
++void be_shared_close(int id)
++{
++    if (id >= 0) delete_area(id);
++}
+diff --git a/dlls/winerenku.drv/opengl.c b/dlls/winerenku.drv/opengl.c
+index aca47345..eafc13df 100644
+--- a/dlls/winerenku.drv/opengl.c
++++ b/dlls/winerenku.drv/opengl.c
+@@ -63,6 +63,11 @@ WINE_DEFAULT_DEBUG_CHANNEL(renkudrv);
+  *
+  * A Vulkan surface's client surface works differently: see update_vulkan_view below.
+  *
++ * A window whose top-level belongs to another process (Chromium's GPU process draws into its
++ * browser's window) can have neither: the frames go to that process, which shows them
++ * (remote.c). The process that owns such a window shows them with a client surface of its own
++ * for it (renku_client_surface_show), in one of the two ways above.
++ *
+  * win32u calls every function here with its client surface lock held (dlls/win32u/window.c),
+  * so they never run at the same time for one surface. bits is set only during a present. */
+ #define LAYER_BITMAPS 3
+@@ -82,6 +87,8 @@ struct renku_client_surface
+     struct be_window     *vk_window; /* the BWindow it was put in last, referenced */
+     struct be_rect        vk_frame; /* where in it */
+     BOOL                  vk_failed; /* the last attach failed, and was reported */
++    BOOL                  remote;   /* the top-level is another process's */
++    struct renku_remote_sender *sender; /* sends the frames to it, made at the first */
+ };
+ 
+ static struct renku_client_surface *impl_from_client_surface(struct client_surface *client)
+@@ -230,6 +237,7 @@ static void renku_client_surface_destroy(struct client_surface *client)
+ 
+     TRACE("%s\n", debugstr_client_surface(client));
+     release_layer(surface);
++    renku_remote_sender_close(&surface->sender, TRUE);
+     if (surface->vk_view)
+     {
+         release_vulkan_view(surface);
+@@ -244,6 +252,7 @@ static void renku_client_surface_detach(struct client_surface *client)
+ 
+     TRACE("%s\n", debugstr_client_surface(client));
+     release_layer(surface);
++    renku_remote_sender_close(&surface->sender, TRUE);
+     if (surface->vk_view) release_vulkan_view(surface);
+ }
+ 
+@@ -258,6 +267,20 @@ static void renku_client_surface_update(struct client_surface *client)
+         update_vulkan_view(surface);
+         return;
+     }
++
++    if (renku_window_is_remote(client->toplevel))
++    {
++        if (!surface->remote) TRACE("%s: the top-level is another process's\n", debugstr_client_surface(client));
++        surface->remote = TRUE;
++        release_layer(surface);
++        InterlockedExchange(&client->offscreen, FALSE);  /* present() needs no DC */
++        return;
++    }
++    if (surface->remote)
++    {
++        surface->remote = FALSE;
++        renku_remote_sender_close(&surface->sender, TRUE);
++    }
+     window = layer_window_for(client);
+ 
+     if (window != surface->window)
+@@ -348,6 +371,12 @@ static void renku_client_surface_present(struct client_surface *client, HDC hdc)
+     BITMAPINFO info;
+ 
+     if (!surface->bits) return;
++    if (surface->remote)
++    {
++        renku_remote_send(&surface->sender, client->hwnd, surface->bits, surface->stride,
++                          surface->width, surface->height);
++        return;
++    }
+     if (!hdc)
+     {
+         if (surface->layer) present_to_layer(surface);
+@@ -396,6 +425,21 @@ struct client_surface *RENKU_CreateClientSurface(HWND hwnd, int format, BOOL raw
+     return &surface->client;
+ }
+ 
++/* Shows a frame of another process's (remote.c) on a client surface of this process's made with
++ * RENKU_CreateClientSurface, as present() shows one of its own. */
++void renku_client_surface_show(struct client_surface *client, const void *bits, int stride,
++                               int width, int height)
++{
++    struct renku_client_surface *surface = impl_from_client_surface(client);
++
++    surface->bits = bits;
++    surface->stride = stride;
++    surface->width = width;
++    surface->height = height;
++    client_surface_present(client);
++    surface->bits = NULL;
++}
++
+ /* The BView for a Vulkan surface on this client surface (vulkan.c), made the first time. win32u
+  * puts the client surface to use right after, and its first update puts the view in its window. */
+ void *renku_client_surface_vulkan_view(struct client_surface *client)
+diff --git a/dlls/winerenku.drv/remote.c b/dlls/winerenku.drv/remote.c
+new file mode 100644
+index 00000000..f7fe266d
+--- /dev/null
++++ b/dlls/winerenku.drv/remote.c
+@@ -0,0 +1,351 @@
++/*
++ * RenkuOS driver: frames for a window of another process
++ *
++ * Copyright 2026 rations
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++/* A process may draw with GL into a window whose top-level belongs to another process:
++ * Chromium's GPU process draws into the child window its browser process made. A view cannot go
++ * into another team's BWindow, and GDI has no window surface to draw into for another
++ * process's window (update_visible_region, dlls/win32u/dce.c), so the drawing process cannot
++ * show the frame. The process that owns the window shows it instead:
++ *
++ * - The drawing process (the sender) copies each frame into an area of its own and posts
++ *   WM_RENKU_REMOTE_FRAME, with the area's id, to the window.
++ * - The owning process (the receiver) handles it on the window's thread: it maps the area,
++ *   and shows the newest frame through a client surface of its own for the window
++ *   (renku_client_surface_show, opengl.c), which puts it in a layer or draws it into the
++ *   window surface, as for a window it draws itself. Either way the frame stays when the
++ *   window is covered and uncovered.
++ *
++ * The area holds a header and REMOTE_SLOTS frames. The sender writes a slot that is neither
++ * the newest frame nor the one the receiver reads, then publishes it as the newest; the
++ * receiver marks the newest one as read, checks it is still the newest, copies it and clears
++ * the mark. So a frame is never written while it is read, and the receiver always shows the
++ * newest. Only one WM_RENKU_REMOTE_FRAME is queued at a time (pending), so a busy receiver is
++ * not flooded and skips the frames it had no time for.
++ *
++ * Any process can post the message with any area, so the receiver treats the area as pixels
++ * only: it copies the header, checks every size and offset against the mapping's real size,
++ * and never follows a pointer from it. A bad sender can at worst show garbage in the window.
++ *
++ * This is an interim path. Upstream Wine has the same idea as "external swapchains"
++ * (d3dkmt_swapchain_create_remote, dlls/win32u/d3dkmt.c), with images shared as dma-bufs. On
++ * RenkuOS only a GPU driver that exports its buffers (PRIME) gives dma-bufs; software rendering
++ * has none. Remove this file once every RenkuOS system shares buffers between teams as
++ * dma-bufs and win32u's external swapchains work on it. */
++
++#if 0
++#pragma makedep unix
++#endif
++
++#include "config.h"
++
++#include <pthread.h>
++#include <stdlib.h>
++#include <string.h>
++
++#include "renku.h"
++#include "wine/list.h"
++#include "wine/debug.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(renkudrv);
++
++#define REMOTE_MAGIC       0x46524b52  /* "RKRF" */
++#define REMOTE_VERSION     1
++#define REMOTE_SLOTS       3
++#define REMOTE_HEADER_SIZE 4096
++#define REMOTE_MAX_SIZE    16384       /* pixels, either way */
++
++struct remote_header
++{
++    UINT32 magic;
++    UINT32 version;
++    UINT32 width, height;               /* of every frame in the area */
++    UINT32 stride;                      /* bytes a row */
++    UINT32 slots;
++    UINT32 offsets[REMOTE_SLOTS];       /* of each slot, from the start of the area */
++    LONG   latest;                      /* the newest frame's slot, -1 before the first */
++    LONG   reading;                     /* the slot the receiver copies, -1 for none */
++    LONG   pending;                     /* a WM_RENKU_REMOTE_FRAME is queued */
++};
++
++/**********************************************************************
++ *          sender
++ */
++struct renku_remote_sender
++{
++    HWND   hwnd;
++    int    area;
++    char  *base;
++    int    width, height, stride;
++};
++
++/* Whether hwnd belongs to another process. */
++BOOL renku_window_is_remote(HWND hwnd)
++{
++    DWORD pid = 0;
++
++    if (!hwnd || !NtUserGetWindowThread(hwnd, &pid)) return FALSE;
++    return pid != GetCurrentProcessId();
++}
++
++static void sender_free_area(struct renku_remote_sender *sender)
++{
++    be_shared_close(sender->area);
++    sender->area = -1;
++    sender->base = NULL;
++}
++
++static BOOL sender_make_area(struct renku_remote_sender *sender, int width, int height)
++{
++    struct remote_header *header;
++    size_t frame = (size_t)width * 4 * height;
++    void *base;
++    int area, i;
++
++    if ((area = be_shared_create(REMOTE_HEADER_SIZE + REMOTE_SLOTS * frame, &base)) < 0) return FALSE;
++    header = base;
++    header->magic = REMOTE_MAGIC;
++    header->version = REMOTE_VERSION;
++    header->width = width;
++    header->height = height;
++    header->stride = width * 4;
++    header->slots = REMOTE_SLOTS;
++    for (i = 0; i < REMOTE_SLOTS; i++) header->offsets[i] = REMOTE_HEADER_SIZE + i * frame;
++    header->latest = -1;
++    header->reading = -1;
++    header->pending = 0;
++
++    sender_free_area(sender);
++    sender->area = area;
++    sender->base = base;
++    sender->width = width;
++    sender->height = height;
++    sender->stride = width * 4;
++    TRACE("hwnd %p: area %d for %dx%d frames\n", sender->hwnd, area, width, height);
++    return TRUE;
++}
++
++/* Copies a frame (top row first, B, G, R, A, stride bytes a row) for the process that owns hwnd,
++ * and tells it. *sender is made the first time. */
++void renku_remote_send(struct renku_remote_sender **sender_ptr, HWND hwnd, const void *bits, int stride,
++                       int width, int height)
++{
++    struct renku_remote_sender *sender = *sender_ptr;
++    struct remote_header *header;
++    const char *src = bits;
++    char *dst;
++    LONG latest, reading;
++    int slot, y;
++
++    if (width <= 0 || height <= 0 || width > REMOTE_MAX_SIZE || height > REMOTE_MAX_SIZE) return;
++    if (!sender)
++    {
++        if (!(sender = calloc(1, sizeof(*sender)))) return;
++        sender->area = -1;
++        *sender_ptr = sender;
++    }
++    sender->hwnd = hwnd;
++
++    if (!sender->base || sender->width != width || sender->height != height)
++    {
++        if (!sender_make_area(sender, width, height))
++        {
++            WARN("hwnd %p: no area for a %dx%d frame, frame dropped\n", hwnd, width, height);
++            return;
++        }
++    }
++    header = (struct remote_header *)sender->base;
++
++    latest = InterlockedCompareExchange(&header->latest, 0, 0);
++    reading = InterlockedCompareExchange(&header->reading, 0, 0);
++    for (slot = 0; slot < REMOTE_SLOTS; slot++)
++        if (slot != latest && slot != reading) break;
++
++    dst = sender->base + header->offsets[slot];
++    for (y = 0; y < height; y++, src += stride, dst += sender->stride)
++        memcpy(dst, src, width * 4);
++    InterlockedExchange(&header->latest, slot);  /* a full barrier: the pixels come first */
++
++    if (!InterlockedExchange(&header->pending, 1))
++    {
++        TRACE("hwnd %p: frame in slot %d of area %d\n", hwnd, slot, sender->area);
++        if (!NtUserPostMessage(hwnd, WM_RENKU_REMOTE_FRAME, sender->area, 0))
++            InterlockedExchange(&header->pending, 0);
++    }
++}
++
++/* The sender is done (its surface goes, or the window is no longer another process's). The
++ * receiver keeps showing the last frame; with notify, it is told to unmap the area. */
++void renku_remote_sender_close(struct renku_remote_sender **sender_ptr, BOOL notify)
++{
++    struct renku_remote_sender *sender = *sender_ptr;
++
++    if (!sender) return;
++    TRACE("hwnd %p: area %d closed\n", sender->hwnd, sender->area);
++    if (notify && sender->hwnd && sender->area >= 0)
++        NtUserPostMessage(sender->hwnd, WM_RENKU_REMOTE_DETACH, sender->area, 0);
++    sender_free_area(sender);
++    free(sender);
++    *sender_ptr = NULL;
++}
++
++/**********************************************************************
++ *          receiver
++ */
++struct remote_receiver
++{
++    struct list            entry;
++    HWND                   hwnd;
++    int                    source;  /* the sender's area id */
++    int                    clone;   /* our mapping of it, -1 for none */
++    char                  *base;
++    size_t                 size;
++    struct client_surface *client;
++};
++
++static struct list receivers = LIST_INIT(receivers);
++static pthread_mutex_t receivers_mutex = PTHREAD_MUTEX_INITIALIZER;
++
++static struct remote_receiver *find_receiver(HWND hwnd)
++{
++    struct remote_receiver *receiver;
++
++    LIST_FOR_EACH_ENTRY(receiver, &receivers, struct remote_receiver, entry)
++        if (receiver->hwnd == hwnd) return receiver;
++    return NULL;
++}
++
++static void receiver_unmap(struct remote_receiver *receiver)
++{
++    be_shared_close(receiver->clone);
++    receiver->clone = -1;
++    receiver->source = -1;
++    receiver->base = NULL;
++    receiver->size = 0;
++}
++
++/* The area's header, copied and checked against the mapping: FALSE if it cannot be used. */
++static BOOL read_header(const struct remote_receiver *receiver, struct remote_header *header)
++{
++    UINT64 frame;
++    int i;
++
++    if (receiver->size < REMOTE_HEADER_SIZE) return FALSE;
++    memcpy(header, receiver->base, sizeof(*header));
++    if (header->magic != REMOTE_MAGIC || header->version != REMOTE_VERSION) return FALSE;
++    if (header->slots != REMOTE_SLOTS) return FALSE;
++    if (!header->width || !header->height || header->width > REMOTE_MAX_SIZE || header->height > REMOTE_MAX_SIZE)
++        return FALSE;
++    if (header->stride < header->width * 4 || header->stride > REMOTE_MAX_SIZE * 4) return FALSE;
++    frame = (UINT64)header->stride * header->height;
++    for (i = 0; i < REMOTE_SLOTS; i++)
++        if (header->offsets[i] < REMOTE_HEADER_SIZE || header->offsets[i] + frame > receiver->size) return FALSE;
++    return TRUE;
++}
++
++/* WM_RENKU_REMOTE_FRAME: on the thread of hwnd, a window of this process. */
++void renku_remote_frame(HWND hwnd, int source)
++{
++    struct remote_receiver *receiver;
++    struct remote_header header, *shared;
++    HWND toplevel = NtUserGetAncestor(hwnd, GA_ROOT);
++    void *base;
++    LONG slot;
++
++    /* Only a window whose top-level is this process's can be shown here. */
++    if (renku_window_is_remote(hwnd) || renku_window_is_remote(toplevel)) return;
++
++    pthread_mutex_lock(&receivers_mutex);
++    if (!(receiver = find_receiver(hwnd)))
++    {
++        if (!(receiver = calloc(1, sizeof(*receiver)))) goto done;
++        receiver->hwnd = hwnd;
++        receiver->clone = receiver->source = -1;
++        list_add_tail(&receivers, &receiver->entry);
++    }
++    if (receiver->source != source)
++    {
++        receiver_unmap(receiver);
++        if ((receiver->clone = be_shared_open(source, &base, &receiver->size)) < 0)
++        {
++            WARN("hwnd %p: cannot map area %d\n", hwnd, source);
++            goto done;
++        }
++        receiver->source = source;
++        receiver->base = base;
++        TRACE("hwnd %p: area %d mapped, %zu bytes\n", hwnd, source, receiver->size);
++    }
++    if (!read_header(receiver, &header))
++    {
++        WARN("hwnd %p: area %d is not a frame area\n", hwnd, source);
++        receiver_unmap(receiver);
++        goto done;
++    }
++    shared = (struct remote_header *)receiver->base;
++
++    /* From now on a new frame posts a new message. */
++    InterlockedExchange(&shared->pending, 0);
++    for (;;)
++    {
++        slot = InterlockedCompareExchange(&shared->latest, 0, 0);
++        if (slot < 0 || slot >= REMOTE_SLOTS) goto done;
++        InterlockedExchange(&shared->reading, slot);
++        if (InterlockedCompareExchange(&shared->latest, 0, 0) == slot) break;
++    }
++
++    if (!receiver->client && !(receiver->client = RENKU_CreateClientSurface(hwnd, 0, FALSE)))
++        WARN("hwnd %p: no client surface\n", hwnd);
++    else
++        renku_client_surface_show(receiver->client, receiver->base + header.offsets[slot], header.stride,
++                                  header.width, header.height);
++    InterlockedExchange(&shared->reading, -1);
++
++done:
++    pthread_mutex_unlock(&receivers_mutex);
++}
++
++/* WM_RENKU_REMOTE_DETACH: the sender is done with that area. The frame stays shown. */
++void renku_remote_detach(HWND hwnd, int source)
++{
++    struct remote_receiver *receiver;
++
++    pthread_mutex_lock(&receivers_mutex);
++    if ((receiver = find_receiver(hwnd)) && receiver->source == source)
++    {
++        TRACE("hwnd %p: area %d unmapped\n", hwnd, source);
++        receiver_unmap(receiver);
++    }
++    pthread_mutex_unlock(&receivers_mutex);
++}
++
++/* hwnd is destroyed. */
++void renku_remote_window_destroyed(HWND hwnd)
++{
++    struct remote_receiver *receiver;
++
++    pthread_mutex_lock(&receivers_mutex);
++    if ((receiver = find_receiver(hwnd))) list_remove(&receiver->entry);
++    pthread_mutex_unlock(&receivers_mutex);
++    if (!receiver) return;
++
++    TRACE("hwnd %p\n", hwnd);
++    receiver_unmap(receiver);
++    if (receiver->client) client_surface_release(receiver->client);
++    free(receiver);
++}
+diff --git a/dlls/winerenku.drv/renku.h b/dlls/winerenku.drv/renku.h
+index 48984ba5..17ab3066 100644
+--- a/dlls/winerenku.drv/renku.h
++++ b/dlls/winerenku.drv/renku.h
+@@ -44,6 +44,8 @@ enum renku_window_message
+     WM_RENKU_ACTIVATE = WM_WINE_FIRST_DRIVER_MSG,  /* wp: activated (1) or deactivated (0) */
+     WM_RENKU_FRAME_CHANGED,                        /* the BWindow moved or was resized */
+     WM_RENKU_HOST_MOVED,                           /* wp, lp: a host shows it at x, y now */
++    WM_RENKU_REMOTE_FRAME,                         /* wp: area with a frame from another process (remote.c) */
++    WM_RENKU_REMOTE_DETACH,                        /* wp: that process is done with the area */
+ };
+ 
+ /* Posted by the event thread to the clipboard manager window (clipboard.c). explorer's window
+@@ -93,6 +95,19 @@ extern void *renku_client_surface_vulkan_view(struct client_surface *client);
+ extern UINT RENKU_OpenGLInit(UINT version, const struct opengl_funcs *opengl_funcs,
+                              const struct opengl_driver_funcs **driver_funcs);
+ 
++extern void renku_client_surface_show(struct client_surface *client, const void *bits, int stride,
++                                      int width, int height);
++
++/* remote.c */
++struct renku_remote_sender;
++extern BOOL renku_window_is_remote(HWND hwnd);
++extern void renku_remote_send(struct renku_remote_sender **sender, HWND hwnd, const void *bits, int stride,
++                              int width, int height);
++extern void renku_remote_sender_close(struct renku_remote_sender **sender, BOOL notify);
++extern void renku_remote_frame(HWND hwnd, int source);
++extern void renku_remote_detach(HWND hwnd, int source);
++extern void renku_remote_window_destroyed(HWND hwnd);
++
+ /* vulkan.c */
+ extern UINT RENKU_VulkanInit(UINT version, void *vulkan_handle,
+                              const struct vulkan_driver_funcs **driver_funcs);
+diff --git a/dlls/winerenku.drv/renku_be.h b/dlls/winerenku.drv/renku_be.h
+index 7d7231a6..26a71582 100644
+--- a/dlls/winerenku.drv/renku_be.h
++++ b/dlls/winerenku.drv/renku_be.h
+@@ -286,6 +286,14 @@ char *be_clipboard_get_text(size_t *size);
+ /* Replaces the clipboard's contents with text, or empties it if text is NULL. */
+ int be_clipboard_set_text(const char *text, size_t size);
+ 
++/* Memory shared with another team (an area). be_shared_create() makes one of at least size
++ * bytes, readable and writable, that other teams may map, and returns its id, -1 on failure.
++ * be_shared_open() maps another team's by its id and returns the id of the mapping, -1 on
++ * failure, with its real size. be_shared_close() unmaps either kind. */
++int be_shared_create(size_t size, void **bits);
++int be_shared_open(int id, void **bits, size_t *size);
++void be_shared_close(int id);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/dlls/winerenku.drv/window.c b/dlls/winerenku.drv/window.c
+index 66036952..624beed7 100644
+--- a/dlls/winerenku.drv/window.c
++++ b/dlls/winerenku.drv/window.c
+@@ -576,6 +576,12 @@ LRESULT RENKU_WindowMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+     case WM_RENKU_HOST_MOVED:
+         host_moved(hwnd, (int)(INT_PTR)wp, (int)lp);
+         return 0;
++    case WM_RENKU_REMOTE_FRAME:
++        renku_remote_frame(hwnd, (int)wp);
++        return 0;
++    case WM_RENKU_REMOTE_DETACH:
++        renku_remote_detach(hwnd, (int)wp);
++        return 0;
+     }
+     FIXME("hwnd %p, unexpected message %#x, wp %lx, lp %lx\n", hwnd, msg, (long)wp, (long)lp);
+     return 0;
+@@ -625,6 +631,9 @@ void RENKU_DestroyWindow(HWND hwnd)
+ 
+     TRACE("%p\n", hwnd);
+ 
++    /* Any window, children included, may show another process's frames. */
++    renku_remote_window_destroyed(hwnd);
++
+     if (!(data = get_win_data(hwnd))) return;
+     rb_remove(&win_data_tree, &data->entry);
+     release_win_data(data);
 -- 
 2.47.3
 

@@ -5,14 +5,27 @@ On RenkuOS, 32-bit (Win32) programs need the kernel's per-team LDT \
 support, in RenkuOS since hrev60072+1418; an older kernel runs Win64 \
 executables only."
 HOMEPAGE="https://www.winehq.org/"
-COPYRIGHT="1993-2026 the Wine project authors"
-LICENSE="GNU LGPL v2.1"
-REVISION="3"
+COPYRIGHT="1993-2026 the Wine project authors
+	2010 Google Corporation
+	2012 Red Hat, Inc."
+LICENSE="GNU LGPL v2.1
+	SIL Open Font License v1.1"
+REVISION="4"
 SOURCE_URI="https://github.com/wine-mirror/wine/archive/refs/tags/wine-${portVersion/\~/-}.tar.gz"
 CHECKSUM_SHA256="fc6fba63849797a88bde7511ac840fc289e3c104a2866167a7b9625680abe2b5"
 SOURCE_DIR="wine-wine-${portVersion/\~/-}"
 PATCHES="wine-$portVersion.patchset"
-ADDITIONAL_FILES="wine.rdef.in"
+ADDITIONAL_FILES="
+	wine.rdef.in
+	windows-font-names.py
+	"
+# The Liberation fonts, metric-compatible with Arial, Times New Roman and
+# Courier New, installed under those names (see INSTALL). The same release and
+# checksum as the liberation_fonts recipe.
+liberationVersion="2.1.5"
+SOURCE_URI_2="https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-$liberationVersion.tar.gz"
+CHECKSUM_SHA256_2="7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0"
+SOURCE_DIR_2="liberation-fonts-ttf-$liberationVersion"
 
 ARCHITECTURES="all !x86_gcc2"
 #SECONDARY_ARCHITECTURES="x86" # Untested
@@ -157,6 +170,8 @@ BUILD_PREREQUIRES="
 	cmd:mkdepend
 	cmd:sed
 	cmd:pkg_config
+	cmd:python3.14
+	fonttools_python3.14
 	llvm21
 	llvm21_clang
 	llvm21_lld
@@ -182,6 +197,20 @@ BUILD()
 INSTALL()
 {
 	make install
+
+	# Arial, Times New Roman and Courier New: the Liberation fonts under the
+	# Windows names, as Proton ships them. Wine has none of these, and
+	# DirectWrite finds a family only by its own name (Wine's substitutes reach
+	# GDI only), so Chromium-based programs had no metrics for them and their
+	# text fields no line to type on. Wine loads every font in its data
+	# directory's fonts folder into every prefix (load_file_system_fonts,
+	# dlls/win32u/font.c). Only the naming records change; the licence asks for
+	# the copyright and licence to go with the fonts.
+	python3.14 $portDir/additional-files/windows-font-names.py \
+		$sourceDir2 $dataDir/wine/fonts
+	mkdir -p $docDir/liberation-fonts
+	cp $sourceDir2/LICENSE $sourceDir2/AUTHORS $sourceDir2/README.md \
+		$docDir/liberation-fonts/
 
 	# Generate the rdef
 	# A release candidate's version is 12.0~rc1: the numbers are before the ~

@@ -1,6 +1,8 @@
 # Showing a GL surface in another process's window
 
-Status: design, 2026-12-17. Nothing here is implemented or tested yet.
+Status: §3 (OpenGL) is implemented, as an interim, in patch 43 (12.0~rc2 REVISION 4), and
+tested on the build VM; §4 (Vulkan) is deferred. The patch goes once every RenkuOS system
+shares buffers between teams as dma-bufs and win32u's external swapchains (§2) work on it.
 
 ## 1. The problem
 
