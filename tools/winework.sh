@@ -23,6 +23,9 @@
 #   winework.sh verify          check that they are equal (exit 1 if not)
 #   winework.sh checkpkg        check the built hpkg of the recipe's REVISION
 #   winework.sh howto           how to test against the build tree without installing
+#   winework.sh testcopy <host> <dir> <built file>...
+#                               on <host>, a copy of its installed Wine in <dir> (under the home
+#                               directory) with these files of the build tree in place of its own
 #
 # Why checkpkg. configure sets prefix=/packages/wine-<ver>-<rev>/.self and some objects compile
 # that path in, as text (ntdll, wineserver, the tools) or as UTF-16 (the mscoree, mshtml and
@@ -247,6 +250,69 @@ echo "OK: /packages/wine-$VER-$rev/ appears \$good times, no other revision's pa
 EOF
 }
 
+# Where the package keeps a built file, from its path in the build tree; nothing if unknown.
+installed_path() {
+    case $1 in
+        server/wineserver)          echo "bin/wineserver" ;;
+        dlls/*/*-windows/*|programs/*/*-windows/*)
+                                    d=${1%/*}; echo "lib/wine/${d##*/}/${1##*/}" ;;
+        dlls/*/*.so)                echo "lib/wine/x86_64-unix/${1##*/}" ;;
+    esac
+}
+
+cmd_testcopy() {
+    [ $# -ge 3 ] || { echo "testcopy: need a host, a directory and at least one built file" >&2; exit 2; }
+    to=$1 dir=$2; shift 2
+    case $dir in
+        /*|*..*|*[!A-Za-z0-9._/-]*|'') die "testcopy: '$dir' must be a plain path under the home directory" ;;
+    esac
+    for f in "$@"; do
+        [ -n "$(installed_path "$f")" ] || die "testcopy: don't know where $f is installed"
+        remote "test -f '$f'" || die "testcopy: $f is not in the build tree"
+    done
+    # Only a directory made here, which holds the marker, is ever changed.
+    ssh -o BatchMode=yes "$to" "sh -s" <<EOF || die "testcopy: no copy made on $to"
+set -e
+if [ -e "$dir" ]; then
+    [ -f "$dir/.winework-testcopy" ] || { echo "$dir exists and is not a test copy" >&2; exit 1; }
+else
+    mkdir -p "$dir/bin" "$dir/lib" "$dir/data"
+    touch "$dir/.winework-testcopy"
+    cd /boot/system/bin
+    cp -P wine wineserver "\$HOME/$dir/bin/"
+    for l in *; do
+        [ -L "\$l" ] && [ "\$(readlink "\$l")" = wine ] && cp -P "\$l" "\$HOME/$dir/bin/"
+    done
+    cp -R /boot/system/lib/wine "\$HOME/$dir/lib/"
+    cp -R /boot/system/data/wine "\$HOME/$dir/data/"
+    chmod -R u+w "\$HOME/$dir"
+    # The package's links into itself hold its full path (/packages/wine-<ver>-<rev>/.self), and
+    # would lead back to the installed Wine: x86_64-unix/wine is what every child is started by.
+    cd "\$HOME/$dir"
+    find . -type l | while IFS= read -r l; do
+        t=\$(readlink "\$l")
+        case \$t in
+            /packages/wine-*/.self/*) ln -sfn "\$HOME/$dir/\${t#/packages/wine-*/.self/}" "\$l" ;;
+            /*) echo "testcopy: \$l leads out of the copy, to \$t" >&2; exit 1 ;;
+        esac
+    done
+fi
+EOF
+    for f in "$@"; do
+        at=$(installed_path "$f")
+        scp -q "$HOST:$WORK/$f" "$TMP/part"
+        scp -q "$TMP/part" "$to:$dir/$at.new"
+        # A new file, not new content in the old one, which a running Wine may have mapped.
+        ssh -o BatchMode=yes "$to" "chmod 755 '$dir/$at.new' && mv '$dir/$at.new' '$dir/$at'"
+        here=$(cksum < "$TMP/part"); there=$(ssh -o BatchMode=yes "$to" "cksum < '$dir/$at'")
+        [ "$here" = "$there" ] || die "testcopy: $at on $to is not the built file"
+        echo "$at  cksum ${here%% *}"
+    done
+    echo "Files that differ from the Wine installed on $to:"
+    ssh -o BatchMode=yes "$to" "for t in bin lib/wine data/wine; do diff -rq '$dir'/\$t /boot/system/\$t 2>/dev/null | grep '^Files' || true; done"
+    echo "Run it by its full path: ~/$dir/bin/wine"
+}
+
 cmd_howto() {
     cat <<EOF
 Testing a build-tree Wine without packaging or installing:
@@ -256,19 +322,23 @@ Testing a build-tree Wine without packaging or installing:
   /boot/system/lib/wine — is NOT added to the search path (loader.c:307), so the build tree
   wins outright. Nothing needs to be installed or overwritten.
 
-  Point WINELOADER at the build tree and run programs from that same shell:
+  Run programs with the build tree's own loader:
 
-    export WINELOADER=~/$WORK/loader/wine
-    wine notepad
+    ~/$WORK/loader/wine notepad
 
-  A Winelib program or plug-in bridge that starts Wine through \$WINELOADER uses the build
-  tree too, when started from that shell.
-
-  Unset WINELOADER to go back to the installed package.
+  Plain "wine" stays the installed one, even with WINELOADER set to that loader (seen on
+  12.0-rc2: listimage shows the installed ntdll.so). A program that starts Wine through
+  \$WINELOADER itself does use the build tree when that points there.
 
   NOTE: WINEDLLPATH does NOT work for this. Its entries are appended *after* dll_dir
   (loader.c:307-313), so an installed dxgi.dll always wins over one dropped in via
   WINEDLLPATH. Do not try to override a builtin that way.
+
+  On another machine, which has no build tree: 'winework.sh testcopy <host> <dir> <file>...'
+  copies its installed Wine and replaces the named files, for example dlls/ntdll/ntdll.so.
+  Both programs find the rest beside themselves (tools/wine/wine.c, dlls/ntdll/unix/loader.c
+  init_paths), so start ~/<dir>/bin/wineserver and ~/<dir>/bin/wine by their full paths.
+  The installed Wine must be of the same version, and its prefix is used as it is.
 EOF
 }
 
@@ -276,7 +346,7 @@ case "${1:-}" in
     howto|"") ;;
     push|pull|sync|verify) need_host; need_dev ;;
     status) need_host; need_dev ;;
-    diff|build|checkpkg) need_host ;;
+    diff|build|checkpkg|testcopy) need_host ;;
 esac
 
 case "${1:-}" in
@@ -288,6 +358,7 @@ case "${1:-}" in
     sync)     shift; cmd_sync "$@" ;;
     verify)   shift; cmd_verify "$@" ;;
     checkpkg) shift; cmd_checkpkg "$@" ;;
+    testcopy) shift; cmd_testcopy "$@" ;;
     howto)    shift; cmd_howto "$@" ;;
-    *) sed -n '2,25p' "$0"; exit 2 ;;
+    *) sed -n '2,31p' "$0"; exit 2 ;;
 esac
