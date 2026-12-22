@@ -279,12 +279,13 @@ else
     mkdir -p "$dir/bin" "$dir/lib" "$dir/data"
     touch "$dir/.winework-testcopy"
     cd /boot/system/bin
-    cp -P wine wineserver "\$HOME/$dir/bin/"
+    cp -pP wine wineserver "\$HOME/$dir/bin/"
     for l in *; do
-        [ -L "\$l" ] && [ "\$(readlink "\$l")" = wine ] && cp -P "\$l" "\$HOME/$dir/bin/"
+        [ -L "\$l" ] && [ "\$(readlink "\$l")" = wine ] && cp -pP "\$l" "\$HOME/$dir/bin/"
     done
-    cp -R /boot/system/lib/wine "\$HOME/$dir/lib/"
-    cp -R /boot/system/data/wine "\$HOME/$dir/data/"
+    # -p: Wine updates a prefix when the date of wine.inf is not the one the prefix noted.
+    cp -Rp /boot/system/lib/wine "\$HOME/$dir/lib/"
+    cp -Rp /boot/system/data/wine "\$HOME/$dir/data/"
     chmod -R u+w "\$HOME/$dir"
     # The package's links into itself hold its full path (/packages/wine-<ver>-<rev>/.self), and
     # would lead back to the installed Wine: x86_64-unix/wine is what every child is started by.
