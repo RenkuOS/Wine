@@ -34,9 +34,9 @@ downloads the upstream tarball (checksum pinned in the recipe) and applies the p
 
 ```
 app-emulation/wine/            drop-in replacement for the haikuports port directory
-  wine-12.0~rc2.recipe         REVISION=5
+  wine-12.0~rc2.recipe         REVISION=6 (not built yet)
   patches/
-    wine-12.0~rc2.patchset     the 44 patches in PATCHES.md (this is the deliverable)
+    wine-12.0~rc2.patchset     the 45 patches in PATCHES.md (this is the deliverable)
   additional-files/
     wine.rdef.in               Deskbar icon/version resource template
     windows-font-names.py      gives the Liberation fonts the Windows names (see Fonts)
@@ -62,7 +62,7 @@ TODO.md                        what could make Wine better on RenkuOS
 
 ## The patchset
 
-Forty-three patches against pristine Wine 12.0-rc2: 1 from the upstream port, 2–43 local. Every
+Forty-five patches against pristine Wine 12.0-rc2: 1 from the upstream port, 2–45 local. Every
 patch, why it exists, and what was dropped in each rebase is in [PATCHES.md](PATCHES.md).
 
 ## Building
@@ -155,8 +155,10 @@ Nothing needs to be installed to test a change. Wine sets its internal `build_di
 from the DLL search path entirely, so the build tree wins outright:
 
 ```sh
-export WINELOADER=<work tree>/loader/wine
+<work tree>/loader/wine program.exe
 ```
+
+(On 12.0-rc2, setting `WINELOADER` and running plain `wine` loads the installed Wine.)
 
 (`WINEDLLPATH` does *not* work for this: its entries are appended *after* the installed
 directory, so an installed builtin always wins.)
@@ -391,7 +393,7 @@ WINEDEBUG=+winediag wine notepad 2>&1 | head       # the ERR above, if any
 
 ## Audio
 
-**The audio driver is `winemediakit.drv` (patches 20–26, 29–31).** WASAPI, winmm (`waveOut`,
+**The audio driver is `winemediakit.drv` (patches 20–26, 29–31, 45).** WASAPI, winmm (`waveOut`,
 `waveIn`), DirectSound and XAudio2 all go through mmdevapi, and mmdevapi picks it whenever
 media_server runs. Each stream a program opens is a node named after the program, connected
 to the system mixer, so it can be seen, and its volume set, in the Media preferences and in
@@ -400,14 +402,15 @@ input set in the Media preferences.
 
 - Shared mode: the mixer converts every stream to the sound card's format, so programs may
   play 8, 16, 24 or 32-bit PCM or 32-bit float at any rate; the mix format is the mixer's
-  output rate and channel count, as float. The mixer's buffer adds to the latency.
+  output rate and channel count, as float. The mixer's buffer adds to the latency. A stream
+  is asked for 10 ms at a time unless it chooses another period.
 - Exclusive mode, for the lowest latency (an audio program's "exclusive" device type): the
   stream bypasses the mixer and plays straight to the sound card the mixer plays to, beside
   it, so other programs keep playing. It must have the card's rate (set in the Media
   preferences) and at most its channel count, in any of those sample formats: the stream's
   channels are the card's first ones, the others play silence. Recording in exclusive mode
   takes the input's own rate, and its first channels (a mono stream is the first input).
-- The shortest period is 2 ms, or the card's buffer if that is longer (the buffer size in
+- The shortest period of an exclusive stream is 2 ms, or the card's buffer if that is longer (the buffer size in
   the Media preferences sets it, for the card that has the setting).
 - An exclusive stream's events keep the card's time, one a period, as a card's interrupts
   do; its ring holds two periods and one of the card's buffers. A program late by more than
@@ -451,6 +454,7 @@ capture.
 
 | REVISION | Notes |
 |---|---|
+| 6 | Patch 45 gives shared render streams a 10 ms period instead of the sound card's buffer. `docs/probes/xaudioprobe.c` with one buffer of 1,024 frames at 44.1 kHz, one run each, in a copy of REVISION 5 with the changed files, 2026-12-23: 182 of about 260 buffers were not ready in time before and 0 after on the build VM, 171 of 303 and 0 of 344 on a machine with a Ryzen 5 5600X (both hrev60072+3426). `audioprobe` passes on the VM. The person playing Medieval Dynasty there heard clean sound. On that machine the copy also had a patch that woke threads through a semaphore of their own; it was taken out of this revision because Steam deadlocked once with it (*Left out of 12.0~rc2 REVISION 6* in [PATCHES.md](PATCHES.md)). The patchset applies to pristine 12.0-rc2 and gives tree `e6c23afd`, the dev tree's. **Not built as a package yet**, and not verified: patch 45 without the semaphore patch on hardware, in a 32-bit program, or with another game; `audioprobe` on hardware. |
 | 5 | Patch 44 reports the processor's cores and caches. `GetLogicalProcessorInformation(Ex)` had no code for RenkuOS and failed, and `GetActiveProcessorCount()` returned 0, while `GetSystemInfo()` was right; programs size their thread pools from these calls, and Way of the Hunter 2 (Unreal Engine 5.7) logs the failure at every start. Two new probes: `docs/probes/cpuprobe.c`, which fails 7 of 7 checks with REVISION 4 and passes 7 of 7 from the build tree on the build VM (nightly 126, hrev60072+3426, 12 processors, one thread per core), 2026-12-22, and `docs/probes/waitprobe.c`, which checks that waits end only when they should and passes 10 of 10 with both. The patchset applies to pristine 12.0-rc2 and gives tree `10fec2c3`, the dev tree's. **Built** clean on the build VM, 2026-12-22, in 22 minutes: the work tree's tree is `10fec2c3`; `checkpkg` OK (only `/packages/wine-12.0~rc2-5/`, 28 times). Built on nightly 126, so it requires hrev60072+3426 or later. **Installed** on a machine with a Ryzen 5 5600X and an RX 9060 XT (hrev60072+3426), 2026-12-22: cpuprobe 7 of 7, but the 6 cores with two threads each show as 12 cores, because RenkuOS's kernel reports them so. Way of the Hunter 2 starts 9 background and 2 foreground workers instead of one of each, and in one run of about 6 minutes the person saw it drawn correctly, without the white objects of the run before, and without a crash; one run doesn't show that either is fixed. Not verified: two threads per core reported as one core, several packages or L3 caches, hybrid processors. |
 | 4 | Patch 43 shows OpenGL frames drawn by another process. Chromium-based programs (Steam's sign-in window) draw in a GPU process, into a child window that the browser process owns; RenkuOS cannot put one team's view into another team's window, so every frame was dropped and the window stayed black, without a GPU (llvmpipe) as well as with one. The drawing process now hands each frame to the owner through a shared area (three slots, one queued message), and the owner shows it. **This is an interim**: upstream's external swapchains (`d3dkmt_swapchain_create_remote()`) do the same with dma-bufs, and the patch is to be removed once every RenkuOS system shares buffers between teams as dma-bufs and they work there ([docs/REMOTE-SURFACE-PLAN.md](docs/REMOTE-SURFACE-PLAN.md)). Vulkan is not forwarded yet, so with DXVK in a prefix such a window is black again. Fonts: DirectWrite, which Chromium uses, does not apply Wine's font substitutes, so Arial, Times New Roman, Courier New, Segoe UI and `sans-serif` measured 0×0 in Steam's sign-in page (on the build VM and on an RX 9060 XT), its text fields were 0 px high and took no typing. The recipe now ships Liberation 2.1.5 renamed to Arial, Times New Roman and Courier New, four styles each, in Wine's fonts directory, which every prefix loads, as Proton does (`windows-font-names.py`, *Fonts* below); it needs `fonttools_python3.14` to build. From the build tree on the RenkuOS build VM (nightly 116, hrev60072+2416, llvmpipe), 2026-12-21, three runs each: remoteglprobe 16/16 on OpenGL and 12/12 through Direct3D 11 (wined3d), vkwin32probe 50/50, glprobe 29/29, d3dprobe 8/8. The patchset applies to pristine 12.0-rc2 and gives tree `79689b6f`, the dev tree's. **Built** clean on the build VM, 2026-12-21: the work tree's tree is `79689b6f`; the package has the 12 fonts in `data/wine/fonts` and Liberation's licence in `documentation/packages/wine/liberation-fonts`; `checkpkg` OK (only `/packages/wine-12.0~rc2-4/`, 28 times). **The package is not yet installed or tested anywhere, and Steam's typing with these fonts is not yet tested**; not verified: Vulkan, a child of a third process, an owner that stops answering. Steam's GPU process still starts only with `-cef-disable-sandbox`. |
 | 3 | Patch 42 gives raw input the mouse's motion and lets programs move, clip and hide the pointer. Programs that turn their camera from raw input got 0, 0 for every move, because the driver flagged its moves `SEND_HWMSG_RAWINPUT` without supplying the motion; Way of the Hunter 2's camera never moved, though its menus worked. The motion comes from the input server's `be:delta_x`/`be:delta_y`; `SetCursorPos`, `ClipCursor` and `SetCursor` are new, and `RENKU_LIBS` adds `-lgame` for `set_mouse_position()`. A copy of the installed REVISION 1 with this patch's `winerenku.so` was tested once with the game on an RX 9060 XT (hrev60072+2416): the person saw the camera turn, the pointer hidden while looking around, and the menus working. The patchset applies to pristine 12.0-rc2 and gives tree `66b14756`, the dev tree's. **Built** clean on the build VM (nightly 116, hrev60072+2416), 2026-12-20: the work tree's tree is `66b14756`; `winerenku.so` needs `libgame.so`; `checkpkg` OK (only `/packages/wine-12.0~rc2-3/`, 28 times). **The package itself is not yet installed or tested anywhere** (nor was REVISION 2's); not verified: `ClipCursor`'s pointer moves, motion at a screen edge, tablets, cursor shapes. |

@@ -4,8 +4,8 @@ The patches of the Wine port for RenkuOS, in the order the patchset applies them
 exists, and what each rebase dropped. How to build, install and change them is in
 [README.md](README.md); the rules for changing them are in [AGENTS.md](AGENTS.md).
 
-Forty-four patches. **1 is from the upstream port** (see *Licensing and credit* in [README.md](README.md#licensing-and-credit)), with its original authorship preserved in its
-`From:` line. **2–44 are local.**
+Forty-five patches. **1 is from the upstream port** (see *Licensing and credit* in [README.md](README.md#licensing-and-credit)), with its original authorship preserved in its
+`From:` line. **2–45 are local.**
 
 | # | Patch | Author | Why |
 |---|---|---|---|
@@ -53,6 +53,7 @@ Forty-four patches. **1 is from the upstream port** (see *Licensing and credit* 
 | 42 | winerenku.drv: raw input's motion; clip, move and hide the pointer | local | Programs that turn their camera from raw input (`WM_INPUT`), such as Way of the Hunter 2 (Unreal Engine 5), got no motion: clicks and menus worked, the camera never moved. The driver sent every move with `SEND_HWMSG_RAWINPUT`, which tells the server the driver supplies raw input's motion, but supplied none, so the server reported 0, 0 (`server/queue.c`, `queue_mouse_message`). The input server puts the mouse's own motion in every move, press and release as `be:delta_x` and `be:delta_y`, y upwards (RenkuOS `src/servers/input/InputServer.cpp`); the views pass it on and the event thread gives it to the server as raw input's frames, merged moves adding their motion. While a button is held the view takes every move (no `B_NO_POINTER_HISTORY`). The driver also gains `SetCursorPos` (`set_mouse_position()`, from libgame, so `RENKU_LIBS` adds `-lgame`), `ClipCursor` (the rectangle is kept and a move outside it puts the pointer back at its edge; RenkuOS cannot confine the pointer itself) and `SetCursor` (a NULL cursor hides the pointer, any other shows it, with `BApplication::HideCursor()`/`ShowCursor()`). Tested once on an RX 9060 XT with the game: the person saw the camera turn with the mouse, the pointer hidden while looking around, and the menus working. Not verified: `ClipCursor`'s pointer moves (the game was full screen); motion with the pointer held at a screen edge; the motion is after RenkuOS's acceleration, which Windows' raw input does not have; tablets give no raw motion; cursor shapes are not used. |
 | 43 | winerenku.drv: show GL frames drawn by another process (**interim**) | local | Chromium's GPU process draws into a child window that its browser process made, so Steam's sign-in window, and any window whose OpenGL or wined3d Direct3D frames come from a process other than its owner, stayed black, with or without a GPU: a view cannot go into another team's `BWindow`, and win32u gives a process no window surface for another process's window (`update_visible_region`, `dlls/win32u/dce.c`). The drawing process copies each frame into an area of its own and posts `WM_RENKU_REMOTE_FRAME`; the owning process maps the area on the window's thread and shows the newest frame through a client surface of its own (`remote.c`, `be_shared.cpp`). Three slots, one queued message at a time, and the sender never waits; the receiver trusts only pixels from the area and checks every size against the mapping. **Interim:** upstream's answer is external swapchains (`d3dkmt_swapchain_create_remote`, `dlls/win32u/d3dkmt.c`) with images shared as dma-bufs; on RenkuOS only a GPU driver that exports its buffers gives dma-bufs, and software rendering has none. Drop this patch once every RenkuOS system shares buffers as dma-bufs and win32u's external swapchains work on it. Tested on the build VM (llvmpipe), three runs each: `remoteglprobe` 16/16 with GL and 12/12 through wined3d's Direct3D 11 (REVISION 1: 4 and 2 failed), other probes unchanged. Not verified: **Vulkan** (a swapchain drawn by another process still shows nothing, so DXVK in a prefix makes Steam's window black again: app_server does not draw a view bitmap into an offscreen `BBitmap`, so the driver cannot read the WSI's frame); a child of a third process; an owner that stops answering. |
 | 44 | ntdll: report the processor's cores and caches on RenkuOS | local | `create_logical_proc_info()` had no code for RenkuOS, so `GetLogicalProcessorInformation(Ex)` failed and `GetActiveProcessorCount()` returned 0, while `GetSystemInfo()` was right. Programs size their thread pools from these calls; Way of the Hunter 2 (Unreal Engine 5.7) logs the failure at every start. Cores and packages now come from RenkuOS's `get_cpu_topology_info()`, whose SMT node ids are the kernel's processor numbers (`src/system/kernel/cpu.cpp`), and caches from cpuid leaf 4 or, on AMD, 0x8000001d: the first two levels one per core, further ones shared by as many processors as cpuid says. One NUMA node, one group. Not covered: hybrid processors are reported as all alike, and processors past the 64th are left out. |
+| 45 | winemediakit.drv: give shared render streams a 10 ms period | local | The driver reported the sound card's buffer as the default period too, so a shared stream was asked for that much at every event: 53 ms on one card, 85 ms on the build VM, where Windows and Wine's other drivers use 10 ms. A program that queues less ran dry at each event: Medieval Dynasty (Unreal Engine 4.27) queues one buffer of 1,024 frames through XAudio2, and its sound broke up. The default period for render is now 10 ms, whatever the card's buffer; the player node takes buffers no longer than a period and the system mixer collects them. The minimum stays the device's, as exclusive streams need it, so it can be above the default: mmdevapi takes the smaller of the two as a shared stream's minimum and the larger as an exclusive stream's default. Capture is unchanged. An exclusive stream that asks for the reported default period on a card with a longer buffer now gets `AUDCLNT_E_INVALID_DEVICE_PERIOD`. |
 
 Patches 10 and 12 need RenkuOS hrev60072+1418 (nightly build 105) or later. Its kernel has
 the LDT calls and `THREAD_SET_DEBUG_REGISTERS`, and reports `int3` and single steps as
@@ -64,6 +65,20 @@ and hardware breakpoints are ignored, so only 64-bit Windows programs run.
 Patch 3 removes the need for the `export WINELOADER=/boot/system/bin/wine` workaround earlier
 Wine builds required in `~/config/settings/profile`: winegcc's generated `.exe` wrapper
 scripts fall back to invoking a bare `wine`, which now works from any directory.
+
+## Left out of 12.0~rc2 REVISION 6
+
+- **ntdll: alert threads through a semaphore of their own on RenkuOS** (local, was patch 45; taken
+  out on 2026-12-24, before REVISION 6 was built or published). It gave each thread a semaphore for
+  `WaitOnAddress()`, SRW locks, condition variables and contended critical sections, instead of a
+  wineserver request for each sleep and wake. On a machine with a Ryzen 5 5600X, Steam deadlocked in
+  one of three starts with it, every thread asleep and one of them owning the process heap's lock. The
+  deadlock did not come back in seven starts without it, nor in 9 starts with it on the build VM. So it
+  is a suspect, not the proven cause. (One more start with it and one without waited for a network
+  request that got no answer: IPv6 connections never complete on that machine, in or out of Wine.) It made a thread's wake-up cheaper
+  (`docs/probes/wakecost.c`), but gave no measured gain in Way of the Hunter 2: about 30 FPS before,
+  27 to 30 with it. It is kept, with what is known about the hang, on the dev tree's branch
+  `thread-alert-semaphore`. Without it these waits are wineserver requests again, as in REVISION 5.
 
 ## Dropped in the 11.21 rebase
 
