@@ -1,7 +1,7 @@
 From 22d74d91487f3dc87194eb65b17181bfaffd2c9d Mon Sep 17 00:00:00 2001
 From: X512 <danger_mail@list.ru>
 Date: Sun, 3 May 2026 11:49:20 +0200
-Subject: [PATCH 01/45] 11.8 patches
+Subject: [PATCH 01/47] 11.8 patches
 
 [rations: rebased onto wine-11.19. system.c: kept upstream's new <assert.h> include alongside the Haiku OS.h block. signal_x86_64.c: dropped the comment-only //#ifndef/#endif pair around usr1_handler, which upstream rewrote (new !data->teb branch); no functional change. thread.c: also renamed spawn_thread around the OS.h include, since 11.19 adds a static spawn_thread() that clashes with Haiku's.]
 
@@ -775,7 +775,7 @@ index f800c0f7..ad509c18 100644
 From 70a5eba26160c6f48dd434f19cad12f2a30f7b02 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 19 Jul 2026 22:04:22 +1000
-Subject: [PATCH 02/45] Run static initializers in Winelib modules on Haiku
+Subject: [PATCH 02/47] Run static initializers in Winelib modules on Haiku
 
 Haikus libroot has neither dladdr1() nor dlinfo(), so __wine_init_so_dll()
 compiled to an empty function and no static constructor in any Winelib module
@@ -892,7 +892,7 @@ index 88d00d1f..f4ab87b1 100644
 From de2aa904665a8a659e8ac24f84afc041baab08b6 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 20 Jul 2026 17:47:27 +1000
-Subject: [PATCH 03/45] loader: find the loader path via find_path() on Haiku
+Subject: [PATCH 03/47] loader: find the loader path via find_path() on Haiku
 
 Haiku has no /proc, so get_self_exe() returned NULL and the loader fell
 back to resolving argv[0]. That works for any invocation carrying a
@@ -941,7 +941,7 @@ index ca55eb11..43d5f150 100644
 From a6b3d958f60b86121787d6dda7dc145975ad0cfd Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 27 Jul 2026 01:36:07 +1000
-Subject: [PATCH 04/45] dxgi: Wait for a refresh interval in
+Subject: [PATCH 04/47] dxgi: Wait for a refresh interval in
  IDXGIOutput::WaitForVBlank().
 
 WaitForVBlank() printed a FIXME and returned E_NOTIMPL immediately,
@@ -1024,7 +1024,7 @@ index e828ed0d..9690dee6 100644
 From c49e8686d8542ba3d8edfaa70799cce2aa32e232 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:24 +1000
-Subject: [PATCH 05/45] sechost: Report no failure actions in
+Subject: [PATCH 05/47] sechost: Report no failure actions in
  QueryServiceConfig2W.
 
 services.exe doesn't keep a service's failure actions: ChangeServiceConfig2W accepts them with a
@@ -1089,7 +1089,7 @@ index f05fd2d7..20a7fb17 100644
 From c571c5c19f0344a570288e7c0987befac4b1076b Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 7 Oct 2026 12:34:45 +1000
-Subject: [PATCH 06/45] msiexec, rundll32: Declare Windows 10 compatibility in
+Subject: [PATCH 06/47] msiexec, rundll32: Declare Windows 10 compatibility in
  their manifests.
 
 Windows 8.1 and later report Windows 8 (6.2) to a program whose manifest doesn't list the newer
@@ -1200,7 +1200,7 @@ index 00000000..07b215a1
 From 9510f064790ebc955da99f3102229dc608e305dc Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 10:50:10 +1000
-Subject: [PATCH 07/45] server: Detach asyncs from a queue before terminating
+Subject: [PATCH 07/47] server: Detach asyncs from a queue before terminating
  them in free_async_queue().
 
 free_async_queue() terminated each async while it was still linked into
@@ -1267,7 +1267,7 @@ index ae51b2f7..691b7984 100644
 From ad274b95a93857a4894709a35d65dc2763a17323 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:03:38 +1000
-Subject: [PATCH 08/45] ntdll, server: Deliver signals to specific threads on
+Subject: [PATCH 08/47] ntdll, server: Deliver signals to specific threads on
  Haiku.
 
 get_unix_tid() had no Haiku branch and returned -1, so the server could
@@ -1347,7 +1347,7 @@ index d014847e..4bf2c503 100644
 From 4eeb7cb7da5eb5635f97ebd1cbf25993a8153365 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 13:12:19 +1000
-Subject: [PATCH 09/45] winegcc: Do not link with -ldl on Haiku.
+Subject: [PATCH 09/47] winegcc: Do not link with -ldl on Haiku.
 
 Haiku provides dlopen() and friends in libroot and ships no libdl, so
 every Winelib link failed unless an empty libdl.a was put in place by
@@ -1378,7 +1378,7 @@ index ad509c18..eb83446b 100644
 From de9f68cfd0a0264cfe3586697549681137deab96 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
-Subject: [PATCH 10/45] ntdll: Support WoW64 (32-bit code) on Haiku.
+Subject: [PATCH 10/47] ntdll: Support WoW64 (32-bit code) on Haiku.
 
 32-bit Windows code needs a 32-bit code selector and a per-thread %fs
 segment whose base is the 32-bit TEB. Stock Haiku has neither an LDT nor
@@ -1712,7 +1712,7 @@ index af6e579c..eb8ad29b 100644
 From 139f5b42f363903e65aafcc5cc7c05ee68402fcf Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 15 Oct 2026 14:00:46 +1000
-Subject: [PATCH 11/45] ntdll, server: Use the xattr functions from libgnu on
+Subject: [PATCH 11/47] ntdll, server: Use the xattr functions from libgnu on
  Haiku.
 
 The Haiku port disabled HAVE_SYS_XATTR_H in ntdll and the server. Wine
@@ -1808,7 +1808,7 @@ index 00937a48..519d6c14 100644
 From fc8a003a4486ae25d988370429aeaccab3f595ac Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 16 Oct 2026 14:27:35 +1000
-Subject: [PATCH 12/45] ntdll, server: Support hardware breakpoints on Haiku.
+Subject: [PATCH 12/47] ntdll, server: Support hardware breakpoints on Haiku.
 
 Copy protection such as PACE (iLok) sets Dr0-Dr3 and Dr7 on its own
 threads with SetThreadContext and expects EXCEPTION_SINGLE_STEP when a
@@ -2088,7 +2088,7 @@ index 861433f9..aed37f2a 100644
 From 61e0683f6f74b2d136863557eddd3114c746e8b0 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
-Subject: [PATCH 13/45] winerenku.drv: Add a native RenkuOS (Be API) graphics
+Subject: [PATCH 13/47] winerenku.drv: Add a native RenkuOS (Be API) graphics
  driver.
 
 Every Wine port for Haiku-family systems draws through winewayland.drv,
@@ -3773,7 +3773,7 @@ index 00000000..8e499aee
 From c144cbc4522a138a5bbd375e441a31c6d7227b8f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 09:50:19 +1000
-Subject: [PATCH 14/45] explorer: Try the RenkuOS driver first.
+Subject: [PATCH 14/47] explorer: Try the RenkuOS driver first.
 
 explorer picks the graphics driver from default_driver when the prefix
 sets none. Put "renku" (winerenku.drv) at its head.
@@ -3812,7 +3812,7 @@ index ce70c5dd..f0956929 100644
 From 6ffc2a379dbc411b4f63979e32fb174901e0cd38 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 11:21:19 +1000
-Subject: [PATCH 15/45] winerenku.drv: Keyboard and mouse input, activation,
+Subject: [PATCH 15/47] winerenku.drv: Keyboard and mouse input, activation,
  and the decorator.
 
 The first stage drew windows but took no input, and its windows could
@@ -5319,7 +5319,7 @@ index 8e499aee..e7305319 100644
 From cd4b559b6b46f010edcd1e4fe45edd65b0774db3 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 12:48:32 +1000
-Subject: [PATCH 16/45] winerenku.drv: Keyboard layout from the RenkuOS keymap.
+Subject: [PATCH 16/47] winerenku.drv: Keyboard layout from the RenkuOS keymap.
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -6046,7 +6046,7 @@ index 665f3048..3176d6b1 100644
 From 84f716c5f656baa07d53b8a99b30c5e0d69228c0 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 18:48:25 +1000
-Subject: [PATCH 17/45] winerenku.drv: Text clipboard, both ways, with
+Subject: [PATCH 17/47] winerenku.drv: Text clipboard, both ways, with
  RenkuOS's.
 
 Wine's clipboard and RenkuOS's system clipboard were separate: text
@@ -6537,7 +6537,7 @@ index 3176d6b1..fc428255 100644
 From 502c8a3723c61e4d679547fe1645e059308d36ba Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 11 Nov 2026 19:52:17 +1000
-Subject: [PATCH 18/45] winerenku.drv: OpenGL through EGL.
+Subject: [PATCH 18/47] winerenku.drv: OpenGL through EGL.
 
 The driver had no OpenGL, and wined3d, and with it every Direct3D
 program, could not create a device: plug-in editors that draw with GL
@@ -7747,7 +7747,7 @@ index e7305319..c1b9a0b2 100644
 From 0bd3ce51f5320ba0049572edc284703df01e0c1f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 12 Nov 2026 12:36:22 +1000
-Subject: [PATCH 19/45] winerenku.drv: Show a window in a view of another
+Subject: [PATCH 19/47] winerenku.drv: Show a window in a view of another
  program.
 
 A plug-in host shows a bridged Windows plug-in's editor inside its own
@@ -8956,7 +8956,7 @@ index c1b9a0b2..fc986d6b 100644
 From c99d7ade6a2ae8ffa2fcc0cd2ebb0fe6adcfd1c1 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:18 +1000
-Subject: [PATCH 20/45] winemediakit.drv: Add a Media Kit audio driver
+Subject: [PATCH 20/47] winemediakit.drv: Add a Media Kit audio driver
  (playback).
 
 The only audio driver the RenkuOS port builds is wineoss, and it needs OSS
@@ -11125,7 +11125,7 @@ index 00000000..dcb6d8f1
 From 7d29e8be7232ffd2039eacfea2a8bc211850906a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 11:21:13 +1000
-Subject: [PATCH 21/45] winemediakit.drv: Capture through BMediaRecorder.
+Subject: [PATCH 21/47] winemediakit.drv: Capture through BMediaRecorder.
 
 The driver offered no capture endpoint, so programs that record (voice
 chat, tuners, recorders) found no microphone.
@@ -12082,7 +12082,7 @@ index dcb6d8f1..914f065d 100644
 From e43379680c1bd772cafd8acb392d6ef41c8ad58a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 10:53:25 +1000
-Subject: [PATCH 22/45] mmdevapi: Try the Media Kit driver first.
+Subject: [PATCH 22/47] mmdevapi: Try the Media Kit driver first.
 
 mmdevapi picks the audio driver from default_list when the prefix sets
 none (HKCU\Software\Wine\Drivers, Audio). Put "mediakit"
@@ -12129,7 +12129,7 @@ index 70eace86..e3bf759e 100644
 From bcd7e6bdcfdb8ba8367a0bc41185ad23ca955cc4 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 14:57:02 +1000
-Subject: [PATCH 23/45] winemediakit.drv: Lower the latency of shared streams.
+Subject: [PATCH 23/47] winemediakit.drv: Lower the latency of shared streams.
 
 A guitar amplifier simulator played through the driver, in its "low
 latency" WASAPI mode at its smallest buffer, was audibly late. The
@@ -12501,7 +12501,7 @@ index 914f065d..7ef59d2f 100644
 From 577cfad78d2cb1ddd10b03ff30701924a962bf26 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
-Subject: [PATCH 24/45] winemediakit.drv: Play exclusive streams straight to
+Subject: [PATCH 24/47] winemediakit.drv: Play exclusive streams straight to
  the sound card.
 
 Shared streams go through the system mixer, and its buffer comes on top
@@ -13104,7 +13104,7 @@ index 7ef59d2f..503ca24a 100644
 From 14ebefe9084c9ae56f73025b3912a92dd72babf8 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 15:04:21 +1000
-Subject: [PATCH 25/45] mmdevapi: Let winemediakit.drv take event-driven
+Subject: [PATCH 25/47] mmdevapi: Let winemediakit.drv take event-driven
  exclusive streams.
 
 adjust_timing() refuses every event-driven exclusive stream with
@@ -13153,7 +13153,7 @@ index e22dae1b..e5b5fe4c 100644
 From 8be7917f2591dcb68b2c4ac91ceed5474c86f489 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 16:50:38 +1000
-Subject: [PATCH 26/45] winemediakit.drv: Let an exclusive stream have fewer
+Subject: [PATCH 26/47] winemediakit.drv: Let an exclusive stream have fewer
  channels than the device.
 
 A program that uses only the first input of a stereo interface opens an
@@ -13307,7 +13307,7 @@ index 503ca24a..48466c03 100644
 From dc1ecf32fda03d791fed54ef48b7249d2a8436e5 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 27/45] server: Set thread priorities on Haiku.
+Subject: [PATCH 27/47] server: Set thread priorities on Haiku.
 
 apply_thread_priority() had no Haiku version, so every Wine thread ran at
 B_NORMAL_PRIORITY whatever the program asked for. An audio program's
@@ -13463,7 +13463,7 @@ index aed37f2a..42bd49cb 100644
 From 9885e565cc602bdf59b0b2fd2ce7efc28b6ef219 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 28/45] avrt: Give MMCSS audio tasks a real-time priority on
+Subject: [PATCH 28/47] avrt: Give MMCSS audio tasks a real-time priority on
  Haiku.
 
 AvSetMmThreadCharacteristics() was a stub. On Windows, MMCSS runs an audio
@@ -13790,7 +13790,7 @@ index 00000000..20e14bf6
 From 23faa4b306188c7fa348b5d3f3e25a4adbfda33a Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 17:37:02 +1000
-Subject: [PATCH 29/45] winemediakit.drv: Run the event thread in the real-time
+Subject: [PATCH 29/47] winemediakit.drv: Run the event thread in the real-time
  band.
 
 The stream's event thread wakes the client at every period. It ran at
@@ -13862,7 +13862,7 @@ index 48466c03..946aa068 100644
 From 4133e35c26c3aa64a1e424ae520ebc67397c190b Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Fri, 20 Nov 2026 18:46:45 +1000
-Subject: [PATCH 30/45] winemediakit.drv: Fix exclusive streams whose period is
+Subject: [PATCH 30/47] winemediakit.drv: Fix exclusive streams whose period is
  not the device's buffer.
 
 An exclusive stream's buffer is one period, which the device's buffers
@@ -14109,7 +14109,7 @@ index 946aa068..0a018c01 100644
 From 45d13ff38acca3ef6ff0d093fa6dd6358a320427 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 09:39:54 +1000
-Subject: [PATCH 31/45] winemediakit.drv: Keep exclusive events in the card's
+Subject: [PATCH 31/47] winemediakit.drv: Keep exclusive events in the card's
  time, and capture as the input comes.
 
 A duplex program (an amplifier simulator, JUCE's WASAPI loop in exclusive
@@ -14416,7 +14416,7 @@ index 0a018c01..038c1755 100644
 From b4cff1f7b44b81ba501e3199670327d48d86fa72 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 22 Nov 2026 16:33:28 +1000
-Subject: [PATCH 32/45] dwrite: Use the DOS path of a GDI font's file in
+Subject: [PATCH 32/47] dwrite: Use the DOS path of a GDI font's file in
  CreateFontFaceFromHdc().
 
 GetFontFileInfo() reports the font file of a drive path in NT form,
@@ -14481,7 +14481,7 @@ index 4a4e942c..52911fa2 100644
 From 4ca1be6e7cdf5725ea898dc47f38ca3967b02ef5 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 21:08:04 +1000
-Subject: [PATCH 33/45] winevulkan: Add VK_RENKU_surface, unexposed.
+Subject: [PATCH 33/47] winevulkan: Add VK_RENKU_surface, unexposed.
 
 The RenkuOS surface extension, which the Vulkan headers, loader and
 Mesa built for RenkuOS provide: vkCreateSurfaceRENKU() makes a surface
@@ -14674,7 +14674,7 @@ index 7d724b4c..0f2fdb6f 100644
 From cff2b90c844113a6bdf1a7d42482e6e3fab82413 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 21:43:57 +1000
-Subject: [PATCH 34/45] winerenku.drv: Vulkan surfaces through
+Subject: [PATCH 34/47] winerenku.drv: Vulkan surfaces through
  VK_RENKU_surface.
 
 Vulkan programs had no surface in a window: the driver offered no
@@ -15542,7 +15542,7 @@ index fc986d6b..66036952 100644
 From 5575fc43d0fdf11f4eaa30f137ffdb3ae10ede82 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 26 Nov 2026 10:53:03 +1000
-Subject: [PATCH 35/45] winerenku.drv: Take a window's driver messages only
+Subject: [PATCH 35/47] winerenku.drv: Take a window's driver messages only
  from this team.
 
 Any program on RenkuOS can send a message to any window's port. A
@@ -15637,7 +15637,7 @@ index f2565ad8..0b08a96e 100644
 From 97ae88635fe1ca4d9df48b6596d6ffe8b9cd5b7f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 30 Nov 2026 22:11:36 +1000
-Subject: [PATCH 36/45] loader, wine: RTLD_NODELETE is 0 on RenkuOS.
+Subject: [PATCH 36/47] loader, wine: RTLD_NODELETE is 0 on RenkuOS.
 
 Wine 11.23 loads ntdll.so with RTLD_NOW | RTLD_NODELETE, in
 loader/main.c and tools/wine/wine.c (upstream f45ae241718, "loader:
@@ -15695,7 +15695,7 @@ index d227ebcc..ac2e47c6 100644
 From 2cf6b97d7068a20b5b56828a789fce9fe5d74d46 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 17 Dec 2026 01:14:34 +1000
-Subject: [PATCH 37/45] nsiproxy: Skip interfaces without an address in the
+Subject: [PATCH 37/47] nsiproxy: Skip interfaces without an address in the
  IPv6 scope table.
 
 get_ipv6_addr_scope_table() reads cur->ifa_addr->sa_family for every
@@ -15748,7 +15748,7 @@ index 0b3a8ab5..908235f7 100644
 From e1642765777596acf1d5022750e40b4306cfbac9 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 17 Dec 2026 01:16:53 +1000
-Subject: [PATCH 38/45] nsiproxy: Read the routing table on RenkuOS.
+Subject: [PATCH 38/47] nsiproxy: Read the routing table on RenkuOS.
 
 ipv4_forward_enumerate_all() and ipv6_forward_enumerate_all() know
 /proc/net/route (Linux) and the NET_RT_DUMP sysctl (BSD, macOS) only.
@@ -15979,7 +15979,7 @@ index 6c4d5808..59951bb9 100644
 From 5e61356677b65bc5755f6a5372cd4d632d6bb2bf Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 17 Dec 2026 01:17:32 +1000
-Subject: [PATCH 39/45] server: Report TCP connection states on RenkuOS.
+Subject: [PATCH 39/47] server: Report TCP connection states on RenkuOS.
 
 get_tcp_socket_state() asks the kernel with getsockopt(TCP_INFO).
 RenkuOS has no TCP_INFO, so the HaikuPorts port (patch 1, X512) skips
@@ -16050,7 +16050,7 @@ index 85760c83..a099eeca 100644
 From 2168c358a7f02453a7ad7861dac6831da762b4a2 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Thu, 17 Dec 2026 01:23:10 +1000
-Subject: [PATCH 40/45] nsiproxy: Fill in the interface table on RenkuOS.
+Subject: [PATCH 40/47] nsiproxy: Fill in the interface table on RenkuOS.
 
 The HaikuPorts port (patch 1, X512) left the interface table mostly
 empty on RenkuOS:
@@ -16226,7 +16226,7 @@ index 56e476cd..03c3bb6f 100644
 From fe5020752b3fe6a525fde778415cdce64cef3ee9 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 20 Dec 2026 14:52:43 +1000
-Subject: [PATCH 41/45] server: Wait with kqueue on Haiku.
+Subject: [PATCH 41/47] server: Wait with kqueue on Haiku.
 
 The server's main loop had no event backend on Haiku: configure looks for
 kqueue() in the C library, and Haiku has it in libbsd, so the server called
@@ -16374,7 +16374,7 @@ index 519d6c14..87ec5705 100644
 From 5d436f9b02cf54951f4792b14c6f5746e40122af Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sun, 20 Dec 2026 22:39:34 +1000
-Subject: [PATCH 42/45] winerenku.drv: Give raw input the mouse's motion; clip,
+Subject: [PATCH 42/47] winerenku.drv: Give raw input the mouse's motion; clip,
  move and hide the pointer.
 
 Way of the Hunter 2 (Unreal Engine 5) turns its camera from raw input
@@ -16818,7 +16818,7 @@ index add9f57f..5011bcfa 100644
 From 188a080b27b1f8b9d5bb3b6bb9c57483fc880c90 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Mon, 21 Dec 2026 15:13:52 +1000
-Subject: [PATCH 43/45] winerenku.drv: Show GL frames drawn by another process
+Subject: [PATCH 43/47] winerenku.drv: Show GL frames drawn by another process
  (interim).
 
 Steam's sign-in window stayed black, and so does every program whose
@@ -17506,7 +17506,7 @@ index 66036952..624beed7 100644
 From b1b4d56230d90d2aee701683ec9e4c164b091009 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 22 Dec 2026 12:16:29 +1000
-Subject: [PATCH 44/45] ntdll: Report the processor's cores and caches on
+Subject: [PATCH 44/47] ntdll: Report the processor's cores and caches on
  RenkuOS.
 
 create_logical_proc_info() has code for Linux, macOS and hwloc. RenkuOS
@@ -17684,7 +17684,7 @@ index eb8ad29b..1aac9117 100644
 From 3bc19ddc77d56f2fed2ed15053aac6efcfb9db9f Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Wed, 23 Dec 2026 21:41:30 +1000
-Subject: [PATCH 45/45] winemediakit.drv: Give shared render streams a 10 ms
+Subject: [PATCH 45/47] winemediakit.drv: Give shared render streams a 10 ms
  period.
 
 The driver reported the sound card's buffer as the default period too, so
@@ -17789,6 +17789,145 @@ index 038c1755..5ec72398 100644
      if (params->min_period)
          *params->min_period = min;
  
+-- 
+2.47.3
+
+
+From 1f27c76e88dd36b9695aae3d32d03bfc0d099481 Mon Sep 17 00:00:00 2001
+From: rations <ehqcar@proton.me>
+Date: Thu, 24 Dec 2026 18:48:20 +1000
+Subject: [PATCH 46/47] server: Keep TCP's automatic receive buffer on RenkuOS.
+
+Wine raises a new socket's SO_RCVBUF to 64 KiB if the system's default is
+smaller. RenkuOS's default is 65535 bytes, so for the sake of one byte this was
+done on every socket. RenkuOS's TCP grows a connection's receive buffer with its
+speed only until a program sets the size (TCPEndpoint::SetReceiveBufferSize()
+clears FLAG_AUTO_RECEIVE_BUFFER_SIZE), so every connection of a Windows program
+kept a 64 KiB window, and could not receive more than that per round trip.
+
+Leave the default in place if it is the one byte short, and still report 65536
+to the program, as before.
+
+Measured in a VM with 20 ms added to the acknowledgments, one connection
+(docs/probes/netspeed.c in the port's repository): 2.5 MB/s before; with this
+7.9 MB/s with a completion port and 42 MB/s with select(), and 8 to 16 MB/s for
+a native program. Without the delay there was no difference.
+
+Not covered: a program that sets SO_RCVBUF itself still switches the growth off.
+Not verified: whether this is all that slows Steam's downloads on RenkuOS.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ server/sock.c | 12 ++++++++++--
+ 1 file changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/server/sock.c b/server/sock.c
+index a099eeca..78cbf8fd 100644
+--- a/server/sock.c
++++ b/server/sock.c
+@@ -2024,8 +2024,16 @@ static int init_socket( struct sock *sock, int family, int type, int protocol )
+     {
+         if (value < MIN_RCVBUF)
+         {
+-            value = MIN_RCVBUF;
+-            setsockopt( sockfd, SOL_SOCKET, SO_RCVBUF, &value, sizeof(value) );
++#ifdef __HAIKU__
++            /* The default is 65535, and TCP grows the buffer with the connection's speed only
++             * until its size is set: leave the default alone for the sake of one byte. */
++            if (value == MIN_RCVBUF - 1) value = MIN_RCVBUF;
++            else
++#endif
++            {
++                value = MIN_RCVBUF;
++                setsockopt( sockfd, SOL_SOCKET, SO_RCVBUF, &value, sizeof(value) );
++            }
+         }
+         sock->rcvbuf = value;
+     }
+-- 
+2.47.3
+
+
+From b70698205ea7b191750ecb72dcf0b52ccfd93a8b Mon Sep 17 00:00:00 2001
+From: rations <ehqcar@proton.me>
+Date: Thu, 24 Dec 2026 23:06:09 +1000
+Subject: [PATCH 47/47] ntdll: Extend a file in the calling thread, not in the
+ server.
+
+Setting a file's size is a server request, and the server writes at the new
+end. A file system that stores no holes then writes all of the new part: BFS,
+which RenkuOS uses, does. The server has one thread, so every Windows program
+in the prefix stood still until that was finished. Steam reserves a game's
+whole size this way before it downloads it; its window, and "wineserver -k",
+did not answer for minutes.
+
+Extend the file with ftruncate() in the caller first. The server then finds the
+file that long already, and does the same checks as before; it still makes files
+smaller by itself, and refuses that for a mapped file. A full disk is reported
+from here, so that the server doesn't try again.
+
+Two threads that change one file's size at the same moment still race, as they
+did in the server with a program that writes to the file.
+
+Measured in a VM with docs/probes/growprobe.c in the port's repository: while a
+file grew by 1500 MB, the slowest of the other requests to the server took
+10181 ms before and 3 ms after (one run each); its 12 checks passed.
+
+Not covered: CreateFileMapping() with a size larger than the file still extends
+it in the server, as the checks for that are only made there.
+Not verified: Steam with this change.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ dlls/ntdll/unix/file.c | 28 ++++++++++++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+diff --git a/dlls/ntdll/unix/file.c b/dlls/ntdll/unix/file.c
+index fd19f815..5cece637 100644
+--- a/dlls/ntdll/unix/file.c
++++ b/dlls/ntdll/unix/file.c
+@@ -4876,6 +4876,24 @@ static NTSTATUS server_set_file_info( HANDLE handle, IO_STATUS_BLOCK *io,
+                                       void *ptr, ULONG len, FILE_INFORMATION_CLASS class );
+ 
+ 
++/* Extend a file before the server sets its size. A file system that stores no holes writes all of
++ * the new part, which can take minutes. Here only the calling thread waits for that; in the server,
++ * every process would. The server still does all the checks, and sets the size. */
++static NTSTATUS extend_file( HANDLE handle, off_t size )
++{
++    int fd, needs_close;
++    NTSTATUS status = STATUS_SUCCESS;
++    struct stat st;
++
++    if (server_get_unix_fd( handle, FILE_WRITE_DATA, &fd, &needs_close, NULL, NULL )) return STATUS_SUCCESS;
++    if (!fstat( fd, &st ) && S_ISREG( st.st_mode ) && size > st.st_size &&
++        ftruncate( fd, size ) == -1 && (errno == ENOSPC || errno == EFBIG))
++        status = errno_to_status( errno );
++    if (needs_close) close( fd );
++    return status;
++}
++
++
+ /******************************************************************************
+  *              NtSetInformationFile   (NTDLL.@)
+  */
+@@ -4991,6 +5009,16 @@ NTSTATUS WINAPI NtSetInformationFile( HANDLE handle, IO_STATUS_BLOCK *io,
+         else status = STATUS_INVALID_PARAMETER_3;
+         break;
+ 
++    case FileEndOfFileInformation:
++        if (len >= sizeof(FILE_END_OF_FILE_INFORMATION))
++        {
++            const FILE_END_OF_FILE_INFORMATION *info = ptr;
++
++            if ((status = extend_file( handle, info->EndOfFile.QuadPart ))) break;
++        }
++        if (needs_close) close( fd );
++        return server_set_file_info( handle, io, ptr, len, class );
++
+     case FileDispositionInformation:
+         if (len >= sizeof(FILE_DISPOSITION_INFORMATION))
+         {
 -- 
 2.47.3
 

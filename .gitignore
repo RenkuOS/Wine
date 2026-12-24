@@ -16,3 +16,5 @@ RULES.md
 !.claude/settings.json
 !.claude/hooks/
 NOTE.md
+# Prompts for a working session (local only)
+*-steam-prompt.md
